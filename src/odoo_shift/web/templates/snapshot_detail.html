@@ -14,6 +14,8 @@
   .json-number { color: #2563eb; }
   .json-bool { color: #d97706; }
   .json-null { color: #9ca3af; }
+  .pg-btn { min-width: 2rem; }
+  .pg-btn.active { background-color: #4f46e5; color: #fff; }
 </style>
 {% endblock %}
 {% block content %}
@@ -55,13 +57,11 @@
 
   <!-- Tab: Overview -->
   <div id="tab-overview" class="tab-panel active">
-    <!-- Info cards -->
     <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-6">
       <div class="bg-gray-50 rounded-lg p-4"><p class="text-xs text-gray-500 uppercase font-semibold">Version</p><p id="ov-version" class="text-lg font-bold text-gray-900 mt-1">-</p></div>
       <div class="bg-gray-50 rounded-lg p-4"><p class="text-xs text-gray-500 uppercase font-semibold">Database</p><p id="ov-database" class="text-lg font-bold text-gray-900 mt-1">-</p></div>
       <div class="bg-gray-50 rounded-lg p-4"><p class="text-xs text-gray-500 uppercase font-semibold">Timestamp</p><p id="ov-timestamp" class="text-lg font-bold text-gray-900 mt-1">-</p></div>
     </div>
-    <!-- Counters grid -->
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
       <div class="bg-indigo-50 rounded-lg p-4"><p class="text-xs text-indigo-600 uppercase font-semibold">Models</p><p id="ov-models" class="text-2xl font-bold text-indigo-700 mt-1">-</p></div>
       <div class="bg-sky-50 rounded-lg p-4">
@@ -76,7 +76,6 @@
       <div class="bg-gray-50 rounded-lg p-4"><p class="text-xs text-gray-500 uppercase font-semibold">Constraints</p><p id="ov-constraints" class="text-2xl font-bold text-gray-900 mt-1">-</p></div>
       <div class="bg-gray-50 rounded-lg p-4"><p class="text-xs text-gray-500 uppercase font-semibold">XML IDs</p><p id="ov-xmlids" class="text-2xl font-bold text-gray-900 mt-1">-</p></div>
     </div>
-    <!-- Fields by type chart -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
         <h3 class="text-sm font-semibold text-gray-700 mb-3">Fields by type</h3>
@@ -107,6 +106,7 @@
           <tbody id="custom-modules-body" class="divide-y divide-gray-100"></tbody>
         </table>
       </div>
+      <div id="custom-modules-pager" class="mt-2"></div>
     </div>
     <!-- Standard modules -->
     <div>
@@ -123,6 +123,7 @@
           <tbody id="standard-modules-body" class="divide-y divide-gray-100"></tbody>
         </table>
       </div>
+      <div id="standard-modules-pager" class="mt-2"></div>
     </div>
   </div>
 
@@ -153,6 +154,7 @@
         </table>
       </div>
     </div>
+    <div id="models-pager" class="mt-2"></div>
   </div>
 
   <!-- Tab: Views -->
@@ -176,6 +178,7 @@
         </table>
       </div>
     </div>
+    <div id="views-pager" class="mt-2"></div>
   </div>
 
   <!-- Tab: PostgreSQL -->
@@ -207,13 +210,16 @@
   <div id="tab-json" class="tab-panel">
     <div class="flex items-center gap-3 mb-4">
       <a id="json-download" href="/api/snapshots/{{ snapshot_id }}/raw" download="{{ snapshot_id }}.json" class="inline-flex items-center px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition shadow-sm">Download JSON</a>
-      <button id="json-load-btn" onclick="loadRawJson()" class="inline-flex items-center px-4 py-2 bg-white text-gray-700 text-sm font-medium rounded-lg border border-gray-300 hover:bg-gray-50 transition shadow-sm">Load in viewer</button>
+      <button id="json-load-btn" onclick="loadRawJson()" class="inline-flex items-center px-4 py-2 bg-white text-gray-700 text-sm font-medium rounded-lg border border-gray-300 hover:bg-gray-50 transition shadow-sm">Load preview</button>
       <span id="json-size" class="text-xs text-gray-400"></span>
     </div>
     <div id="json-placeholder" class="bg-slate-900 rounded-xl border border-slate-700 p-6 text-slate-400 text-sm">
-      Click "Load in viewer" to display the raw JSON. The file may be large.
+      Click "Load preview" to display the JSON. Only the first 2 000 lines are shown; use "Download JSON" for the full file.
     </div>
     <div id="json-container" class="hidden bg-slate-900 rounded-xl border border-slate-700 overflow-hidden">
+      <div id="json-truncated-banner" class="hidden px-4 py-2 bg-amber-900/50 border-b border-amber-700 text-amber-300 text-xs">
+        Preview truncated. Use "Download JSON" for the complete file.
+      </div>
       <div class="max-h-[600px] overflow-auto p-4">
         <pre id="json-content" class="json-viewer text-slate-200 whitespace-pre-wrap break-words"></pre>
       </div>
@@ -226,9 +232,53 @@
 {% block scripts %}
 <script>
 const SNAPSHOT_ID = '{{ snapshot_id }}';
+const PAGE_SIZE = 50;
+const JSON_MAX_LINES = 2000;
 let DATA = null;
 let modelsSortKey = 'model';
 let modelsSortAsc = true;
+
+// ── Pagination helper ──
+function paginate(items, page) {
+  const total = items.length;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const p = Math.max(1, Math.min(page, totalPages));
+  const start = (p - 1) * PAGE_SIZE;
+  return { rows: items.slice(start, start + PAGE_SIZE), page: p, totalPages, total };
+}
+
+function renderPager(containerId, page, totalPages, total, onPage) {
+  const el = document.getElementById(containerId);
+  if (totalPages <= 1) { el.innerHTML = ''; return; }
+  const from = (page - 1) * PAGE_SIZE + 1;
+  const to = Math.min(page * PAGE_SIZE, total);
+  let html = `<div class="flex items-center justify-between text-xs text-gray-500 mt-2">`;
+  html += `<span>${from}-${to} of ${total}</span><div class="flex items-center gap-1">`;
+  // Prev
+  html += `<button class="pg-btn px-2 py-1 rounded border border-gray-200 hover:bg-gray-100 transition ${page <= 1 ? 'opacity-40 cursor-default' : ''}" data-p="${page-1}" ${page <= 1 ? 'disabled' : ''}>&laquo;</button>`;
+  // Page numbers (show max 7 around current)
+  const range = [];
+  range.push(1);
+  let lo = Math.max(2, page - 2), hi = Math.min(totalPages - 1, page + 2);
+  if (lo > 2) range.push(-1); // ellipsis
+  for (let i = lo; i <= hi; i++) range.push(i);
+  if (hi < totalPages - 1) range.push(-1);
+  if (totalPages > 1) range.push(totalPages);
+  for (const n of range) {
+    if (n === -1) { html += `<span class="px-1">&hellip;</span>`; continue; }
+    html += `<button class="pg-btn px-2 py-1 rounded border border-gray-200 hover:bg-gray-100 transition ${n === page ? 'active' : ''}" data-p="${n}">${n}</button>`;
+  }
+  // Next
+  html += `<button class="pg-btn px-2 py-1 rounded border border-gray-200 hover:bg-gray-100 transition ${page >= totalPages ? 'opacity-40 cursor-default' : ''}" data-p="${page+1}" ${page >= totalPages ? 'disabled' : ''}>&raquo;</button>`;
+  html += `</div></div>`;
+  el.innerHTML = html;
+  el.querySelectorAll('button[data-p]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const p = parseInt(btn.dataset.p);
+      if (p >= 1 && p <= totalPages) onPage(p);
+    });
+  });
+}
 
 // ── Tab navigation ──
 document.getElementById('tab-nav').addEventListener('click', (e) => {
@@ -257,12 +307,10 @@ async function load() {
 
 function renderAll() {
   const d = DATA;
-  // Label
   if (d.label) {
     document.getElementById('label-banner').classList.remove('hidden');
     document.getElementById('label-text').textContent = d.label;
   }
-  // Overview
   document.getElementById('ov-version').textContent = d.version;
   document.getElementById('ov-database').textContent = d.database_name;
   document.getElementById('ov-timestamp').textContent = formatDate(d.timestamp);
@@ -278,18 +326,18 @@ function renderAll() {
 
   renderBarChart('fields-chart', d.fields_by_type, 'indigo');
   renderBarChart('views-chart', d.views_by_type, 'emerald');
-  renderModules();
-  renderModels();
-  renderViews();
+  renderModules(1, 1);
+  renderModels(1);
+  renderViews(1);
   renderPg();
 }
 
-// ── Bar chart (text-based) ──
+// ── Bar chart ──
 function renderBarChart(containerId, data, color) {
   const el = document.getElementById(containerId);
   if (!data || Object.keys(data).length === 0) { el.innerHTML = '<p class="text-xs text-gray-400">No data</p>'; return; }
   const max = Math.max(...Object.values(data));
-  const colors = { indigo: ['bg-indigo-500', 'text-indigo-700'], emerald: ['bg-emerald-500', 'text-emerald-700'], sky: ['bg-sky-500', 'text-sky-700'] };
+  const colors = { indigo: ['bg-indigo-500', 'text-indigo-700'], emerald: ['bg-emerald-500', 'text-emerald-700'] };
   const [barColor, textColor] = colors[color] || colors.indigo;
   el.innerHTML = Object.entries(data).map(([k, v]) => `
     <div class="flex items-center gap-2 mb-1.5">
@@ -303,17 +351,25 @@ function renderBarChart(containerId, data, color) {
 }
 
 // ── Modules tab ──
-function renderModules() {
+function renderModules(customPage, stdPage) {
   const d = DATA;
   document.getElementById('modules-summary').textContent = `${d.modules_custom.length} custom / ${d.modules_standard.length} standard / ${d.modules_count} total`;
   document.getElementById('custom-badge').textContent = d.modules_custom.length;
   document.getElementById('standard-badge').textContent = d.modules_standard.length;
-  document.getElementById('custom-modules-body').innerHTML = d.modules_custom.length === 0
+
+  // Custom
+  const cp = paginate(d.modules_custom, customPage);
+  document.getElementById('custom-modules-body').innerHTML = cp.rows.length === 0
     ? '<tr><td colspan="5" class="px-4 py-3 text-sm text-gray-400">No custom modules</td></tr>'
-    : d.modules_custom.map(m => moduleRow(m, true)).join('');
-  document.getElementById('standard-modules-body').innerHTML = d.modules_standard.length === 0
+    : cp.rows.map(m => moduleRow(m, true)).join('');
+  renderPager('custom-modules-pager', cp.page, cp.totalPages, cp.total, p => renderModules(p, stdPage));
+
+  // Standard
+  const sp = paginate(d.modules_standard, stdPage);
+  document.getElementById('standard-modules-body').innerHTML = sp.rows.length === 0
     ? '<tr><td colspan="5" class="px-4 py-3 text-sm text-gray-400">No standard modules</td></tr>'
-    : d.modules_standard.map(m => moduleRow(m, false)).join('');
+    : sp.rows.map(m => moduleRow(m, false)).join('');
+  renderPager('standard-modules-pager', sp.page, sp.totalPages, sp.total, p => renderModules(customPage, p));
 }
 
 function moduleRow(m, isCustom) {
@@ -330,28 +386,33 @@ function moduleRow(m, isCustom) {
 }
 
 // ── Models tab ──
-function renderModels(filter = '') {
-  const d = DATA;
-  document.getElementById('models-total').textContent = `${d.models_count} models`;
-  document.getElementById('models-transient-badge').textContent = `${d.models_transient} transient`;
-  document.getElementById('models-inherit-badge').textContent = `${d.models_with_inherit} inherited`;
-
-  let list = d.models_list;
+function getFilteredSortedModels() {
+  const filter = document.getElementById('models-search').value.toLowerCase();
+  let list = DATA.models_list;
   if (filter) {
-    const q = filter.toLowerCase();
-    list = list.filter(m => m.model.toLowerCase().includes(q) || m.name.toLowerCase().includes(q) || m.table_name.toLowerCase().includes(q));
+    list = list.filter(m => m.model.toLowerCase().includes(filter) || m.name.toLowerCase().includes(filter) || m.table_name.toLowerCase().includes(filter));
   }
-  // Sort
-  list = [...list].sort((a, b) => {
+  return [...list].sort((a, b) => {
     let va = a[modelsSortKey], vb = b[modelsSortKey];
     if (typeof va === 'string') { va = va.toLowerCase(); vb = (vb || '').toLowerCase(); }
     if (va < vb) return modelsSortAsc ? -1 : 1;
     if (va > vb) return modelsSortAsc ? 1 : -1;
     return 0;
   });
-  document.getElementById('models-body').innerHTML = list.length === 0
+}
+
+function renderModels(page) {
+  const d = DATA;
+  document.getElementById('models-total').textContent = `${d.models_count} models`;
+  document.getElementById('models-transient-badge').textContent = `${d.models_transient} transient`;
+  document.getElementById('models-inherit-badge').textContent = `${d.models_with_inherit} inherited`;
+
+  const sorted = getFilteredSortedModels();
+  const pg = paginate(sorted, page);
+
+  document.getElementById('models-body').innerHTML = pg.rows.length === 0
     ? '<tr><td colspan="8" class="px-4 py-3 text-sm text-gray-400">No models match</td></tr>'
-    : list.map(m => {
+    : pg.rows.map(m => {
         const flags = [];
         if (m.transient) flags.push('<span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-700">transient</span>');
         if (m.inherit.length > 0) flags.push('<span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-indigo-100 text-indigo-700">inherited</span>');
@@ -366,36 +427,43 @@ function renderModels(filter = '') {
           <td class="px-4 py-2 text-sm text-gray-500 text-xs">${m.modules.length > 0 ? m.modules.map(i => esc(i)).join(', ') : '-'}</td>
         </tr>`;
       }).join('');
+
+  renderPager('models-pager', pg.page, pg.totalPages, pg.total, renderModels);
 }
 
-document.getElementById('models-search').addEventListener('input', (e) => renderModels(e.target.value));
+document.getElementById('models-search').addEventListener('input', () => renderModels(1));
 
-// Sort on header click
 document.querySelectorAll('#tab-models th[data-sort]').forEach(th => {
   th.addEventListener('click', () => {
     const key = th.dataset.sort;
     if (modelsSortKey === key) { modelsSortAsc = !modelsSortAsc; } else { modelsSortKey = key; modelsSortAsc = true; }
-    renderModels(document.getElementById('models-search').value);
+    renderModels(1);
   });
 });
 
 // ── Views tab ──
-function renderViews(filter = '') {
+function getFilteredViews() {
+  const filter = document.getElementById('views-search').value.toLowerCase();
+  let list = DATA.views_list;
+  if (filter) {
+    list = list.filter(v => v.name.toLowerCase().includes(filter) || v.model.toLowerCase().includes(filter) || v.xmlid.toLowerCase().includes(filter));
+  }
+  return list;
+}
+
+function renderViews(page) {
   const d = DATA;
-  // Type badges
   document.getElementById('views-type-badges').innerHTML = Object.entries(d.views_by_type).map(([t, c]) =>
     `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">${esc(t)} <span class="ml-1 text-emerald-600">${c}</span></span>`
   ).join('');
   document.getElementById('views-total').textContent = `${d.views_count} views / ${d.views_inherited_count} overrides`;
 
-  let list = d.views_list;
-  if (filter) {
-    const q = filter.toLowerCase();
-    list = list.filter(v => v.name.toLowerCase().includes(q) || v.model.toLowerCase().includes(q) || v.xmlid.toLowerCase().includes(q));
-  }
-  document.getElementById('views-body').innerHTML = list.length === 0
+  const filtered = getFilteredViews();
+  const pg = paginate(filtered, page);
+
+  document.getElementById('views-body').innerHTML = pg.rows.length === 0
     ? '<tr><td colspan="5" class="px-4 py-3 text-sm text-gray-400">No views match</td></tr>'
-    : list.map(v => {
+    : pg.rows.map(v => {
         const override = v.priority > 16 ? ' <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-700">override</span>' : '';
         return `<tr class="hover:bg-gray-50 transition">
           <td class="px-4 py-2 text-sm text-gray-900">${esc(v.name)}</td>
@@ -405,9 +473,11 @@ function renderViews(filter = '') {
           <td class="px-4 py-2 text-sm text-gray-500 font-mono text-xs">${esc(v.xmlid || '-')}</td>
         </tr>`;
       }).join('');
+
+  renderPager('views-pager', pg.page, pg.totalPages, pg.total, renderViews);
 }
 
-document.getElementById('views-search').addEventListener('input', (e) => renderViews(e.target.value));
+document.getElementById('views-search').addEventListener('input', () => renderViews(1));
 
 // ── PostgreSQL tab ──
 function renderPg() {
@@ -419,9 +489,6 @@ function renderPg() {
   document.getElementById('pg-check').textContent = d.check_count;
   document.getElementById('pg-total-constraints').textContent = d.constraints_count;
 
-  // We need table column counts — fetch from /full data models_list table info
-  // The /full endpoint doesn't return raw tables data, so we use models_list table_name + fields_count as a proxy
-  // Actually, tables_count is present but not detailed. We'll show models sorted by fields_count as top tables.
   const topModels = [...d.models_list].sort((a, b) => b.fields_count - a.fields_count).slice(0, 20);
   document.getElementById('pg-tables-body').innerHTML = topModels.map((m, i) =>
     `<tr class="hover:bg-gray-50 transition">
@@ -432,7 +499,7 @@ function renderPg() {
   ).join('');
 }
 
-// ── JSON viewer ──
+// ── JSON viewer (truncated + line-by-line highlight) ──
 let jsonLoaded = false;
 async function loadRawJson() {
   if (jsonLoaded) return;
@@ -442,29 +509,55 @@ async function loadRawJson() {
   try {
     const resp = await fetch(`/api/snapshots/${SNAPSHOT_ID}/raw`);
     const text = await resp.text();
-    document.getElementById('json-size').textContent = `${(text.length / 1024).toFixed(0)} KB`;
-    document.getElementById('json-content').innerHTML = syntaxHighlight(text);
+    const sizeKB = (text.length / 1024).toFixed(0);
+    document.getElementById('json-size').textContent = `${sizeKB} KB`;
+
+    // Split into lines, truncate, highlight line by line
+    const allLines = text.split('\n');
+    const truncated = allLines.length > JSON_MAX_LINES;
+    const lines = truncated ? allLines.slice(0, JSON_MAX_LINES) : allLines;
+
+    // Build highlighted HTML in chunks to avoid one giant string concat
+    const chunks = [];
+    for (let i = 0; i < lines.length; i++) {
+      chunks.push(highlightLine(lines[i]));
+    }
+    if (truncated) {
+      document.getElementById('json-truncated-banner').classList.remove('hidden');
+    }
+
+    document.getElementById('json-content').innerHTML = chunks.join('\n');
     document.getElementById('json-placeholder').classList.add('hidden');
     document.getElementById('json-container').classList.remove('hidden');
     jsonLoaded = true;
     btn.textContent = 'Loaded';
   } catch {
     btn.textContent = 'Failed to load';
+    btn.disabled = false;
   }
 }
 
-function syntaxHighlight(jsonStr) {
-  // Parse and re-stringify for pretty printing, then highlight
-  try {
-    const obj = JSON.parse(jsonStr);
-    jsonStr = JSON.stringify(obj, null, 2);
-  } catch { /* use as-is */ }
-  return jsonStr.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"([^"\\]*(\\.[^"\\]*)*)"\s*:/g, '<span class="json-key">"$1"</span>:')
-    .replace(/"([^"\\]*(\\.[^"\\]*)*)"/g, '<span class="json-string">"$1"</span>')
-    .replace(/\b(-?\d+\.?\d*([eE][+-]?\d+)?)\b/g, '<span class="json-number">$1</span>')
-    .replace(/\b(true|false)\b/g, '<span class="json-bool">$1</span>')
-    .replace(/\bnull\b/g, '<span class="json-null">null</span>');
+function highlightLine(line) {
+  // Escape HTML entities first
+  let s = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  // Keys
+  s = s.replace(/^(\s*)"([^"\\]*(\\.[^"\\]*)*)"(\s*:)/,
+    '$1<span class="json-key">"$2"</span>$4');
+  // String values (after colon or in arrays)
+  s = s.replace(/:\s*"([^"\\]*(\\.[^"\\]*)*)"/, ': <span class="json-string">"$1"</span>');
+  s = s.replace(/^\s*"([^"\\]*(\\.[^"\\]*)*)"(\s*[,\]]?)$/,
+    (m, val, _g, trail) => {
+      // Only if not already highlighted as key
+      if (m.includes('json-key')) return m;
+      return m.replace(`"${val}"`, `<span class="json-string">"${val}"</span>`);
+    });
+  // Numbers
+  s = s.replace(/(:\s*)(-?\d+\.?\d*([eE][+-]?\d+)?)(\s*[,\n}]?)/g, '$1<span class="json-number">$2</span>$4');
+  // Booleans
+  s = s.replace(/\b(true|false)\b/g, '<span class="json-bool">$1</span>');
+  // Null
+  s = s.replace(/\bnull\b/g, '<span class="json-null">null</span>');
+  return s;
 }
 
 // ── Util ──
