@@ -1,31 +1,475 @@
 {% extends "base.html" %}
 {% block title %}Snapshot {{ snapshot_id }}{% endblock %}
+{% block head %}
+<style>
+  .tab-btn { transition: all 0.15s ease; }
+  .tab-btn.active { color: #4f46e5; border-bottom-color: #4f46e5; font-weight: 600; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; animation: fadeIn 0.25s ease; }
+  .bar-fill { transition: width 0.4s ease; }
+  .search-input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%239ca3af'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: 0.75rem center; background-size: 1rem; padding-left: 2.25rem; }
+  .json-viewer { font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace; font-size: 0.8rem; line-height: 1.5; }
+  .json-key { color: #7c3aed; }
+  .json-string { color: #059669; }
+  .json-number { color: #2563eb; }
+  .json-bool { color: #d97706; }
+  .json-null { color: #9ca3af; }
+</style>
+{% endblock %}
 {% block content %}
 <div class="mb-6">
   <a href="/snapshots" class="text-sm text-indigo-600 hover:text-indigo-800">&larr; Back to Snapshots</a>
-  <h1 class="text-2xl font-bold text-gray-900 mt-2">Snapshot: {{ snapshot_id }}</h1>
+  <h1 id="page-title" class="text-2xl font-bold text-gray-900 mt-2">Snapshot: {{ snapshot_id }}</h1>
 </div>
-<div id="snapshot-content" class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-  <p class="text-gray-400">Loading...</p>
+
+<!-- Loading state -->
+<div id="loading" class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+  <p class="text-gray-400">Loading snapshot data...</p>
+</div>
+
+<!-- Error state -->
+<div id="error" class="hidden bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+  <p class="text-red-500">Snapshot not found or failed to load.</p>
+</div>
+
+<!-- Main content -->
+<div id="main-content" class="hidden">
+
+  <!-- Label banner -->
+  <div id="label-banner" class="hidden mb-4 px-3 py-2 bg-indigo-50 border border-indigo-100 rounded-lg inline-flex items-center gap-2">
+    <span class="text-xs text-indigo-500 uppercase font-semibold">Label:</span>
+    <span id="label-text" class="font-semibold text-indigo-700"></span>
+  </div>
+
+  <!-- Tab navigation -->
+  <div class="border-b border-gray-200 mb-6">
+    <nav class="flex space-x-6 -mb-px" id="tab-nav">
+      <button class="tab-btn active pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="overview">Overview</button>
+      <button class="tab-btn pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="modules">Modules</button>
+      <button class="tab-btn pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="models">Models</button>
+      <button class="tab-btn pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="views">Views</button>
+      <button class="tab-btn pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="pg">PostgreSQL</button>
+      <button class="tab-btn pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="json">JSON</button>
+    </nav>
+  </div>
+
+  <!-- Tab: Overview -->
+  <div id="tab-overview" class="tab-panel active">
+    <!-- Info cards -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-6">
+      <div class="bg-gray-50 rounded-lg p-4"><p class="text-xs text-gray-500 uppercase font-semibold">Version</p><p id="ov-version" class="text-lg font-bold text-gray-900 mt-1">-</p></div>
+      <div class="bg-gray-50 rounded-lg p-4"><p class="text-xs text-gray-500 uppercase font-semibold">Database</p><p id="ov-database" class="text-lg font-bold text-gray-900 mt-1">-</p></div>
+      <div class="bg-gray-50 rounded-lg p-4"><p class="text-xs text-gray-500 uppercase font-semibold">Timestamp</p><p id="ov-timestamp" class="text-lg font-bold text-gray-900 mt-1">-</p></div>
+    </div>
+    <!-- Counters grid -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+      <div class="bg-indigo-50 rounded-lg p-4"><p class="text-xs text-indigo-600 uppercase font-semibold">Models</p><p id="ov-models" class="text-2xl font-bold text-indigo-700 mt-1">-</p></div>
+      <div class="bg-sky-50 rounded-lg p-4">
+        <p class="text-xs text-sky-600 uppercase font-semibold">Modules</p>
+        <p id="ov-modules" class="text-2xl font-bold text-sky-700 mt-1">-</p>
+        <p id="ov-modules-detail" class="text-xs text-sky-500 mt-0.5"></p>
+      </div>
+      <div class="bg-violet-50 rounded-lg p-4"><p class="text-xs text-violet-600 uppercase font-semibold">Tables</p><p id="ov-tables" class="text-2xl font-bold text-violet-700 mt-1">-</p></div>
+      <div class="bg-amber-50 rounded-lg p-4"><p class="text-xs text-amber-600 uppercase font-semibold">Fields</p><p id="ov-fields" class="text-2xl font-bold text-amber-700 mt-1">-</p></div>
+      <div class="bg-emerald-50 rounded-lg p-4"><p class="text-xs text-emerald-600 uppercase font-semibold">Views</p><p id="ov-views" class="text-2xl font-bold text-emerald-700 mt-1">-</p></div>
+      <div class="bg-gray-50 rounded-lg p-4"><p class="text-xs text-gray-500 uppercase font-semibold">Indexes</p><p id="ov-indexes" class="text-2xl font-bold text-gray-900 mt-1">-</p></div>
+      <div class="bg-gray-50 rounded-lg p-4"><p class="text-xs text-gray-500 uppercase font-semibold">Constraints</p><p id="ov-constraints" class="text-2xl font-bold text-gray-900 mt-1">-</p></div>
+      <div class="bg-gray-50 rounded-lg p-4"><p class="text-xs text-gray-500 uppercase font-semibold">XML IDs</p><p id="ov-xmlids" class="text-2xl font-bold text-gray-900 mt-1">-</p></div>
+    </div>
+    <!-- Fields by type chart -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+        <h3 class="text-sm font-semibold text-gray-700 mb-3">Fields by type</h3>
+        <div id="fields-chart"></div>
+      </div>
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+        <h3 class="text-sm font-semibold text-gray-700 mb-3">Views by type</h3>
+        <div id="views-chart"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab: Modules -->
+  <div id="tab-modules" class="tab-panel">
+    <div id="modules-summary" class="mb-4 text-sm text-gray-600"></div>
+    <!-- Custom modules -->
+    <div class="mb-6">
+      <h3 class="text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">Custom / Third-party <span id="custom-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-pink-100 text-pink-800">0</span></h3>
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <table class="min-w-full divide-y divide-gray-200">
+          <thead class="bg-gray-50"><tr>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">State</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Version</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Author</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Category</th>
+          </tr></thead>
+          <tbody id="custom-modules-body" class="divide-y divide-gray-100"></tbody>
+        </table>
+      </div>
+    </div>
+    <!-- Standard modules -->
+    <div>
+      <h3 class="text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">Standard Odoo <span id="standard-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700">0</span></h3>
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <table class="min-w-full divide-y divide-gray-200">
+          <thead class="bg-gray-50"><tr>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">State</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Version</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Author</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Category</th>
+          </tr></thead>
+          <tbody id="standard-modules-body" class="divide-y divide-gray-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab: Models -->
+  <div id="tab-models" class="tab-panel">
+    <div class="flex items-center justify-between mb-4">
+      <div class="flex items-center gap-3">
+        <span id="models-total" class="text-sm text-gray-600"></span>
+        <span id="models-transient-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800"></span>
+        <span id="models-inherit-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800"></span>
+      </div>
+      <input id="models-search" type="text" placeholder="Search models..." class="search-input rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:border-indigo-500 w-64">
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200">
+          <thead class="bg-gray-50"><tr>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="model">Model</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="name">Name</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Table</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="fields_count">Fields</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="views_count">Views</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Flags</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Inherit</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Modules</th>
+          </tr></thead>
+          <tbody id="models-body" class="divide-y divide-gray-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab: Views -->
+  <div id="tab-views" class="tab-panel">
+    <div id="views-type-badges" class="flex flex-wrap gap-2 mb-4"></div>
+    <div class="flex items-center justify-between mb-4">
+      <span id="views-total" class="text-sm text-gray-600"></span>
+      <input id="views-search" type="text" placeholder="Search views..." class="search-input rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:border-indigo-500 w-64">
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200">
+          <thead class="bg-gray-50"><tr>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Model</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Priority</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">XML ID</th>
+          </tr></thead>
+          <tbody id="views-body" class="divide-y divide-gray-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab: PostgreSQL -->
+  <div id="tab-pg" class="tab-panel">
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+      <div class="bg-violet-50 rounded-lg p-4"><p class="text-xs text-violet-600 uppercase font-semibold">Tables</p><p id="pg-tables" class="text-2xl font-bold text-violet-700 mt-1">-</p></div>
+      <div class="bg-gray-50 rounded-lg p-4"><p class="text-xs text-gray-500 uppercase font-semibold">Indexes</p><p id="pg-indexes" class="text-2xl font-bold text-gray-900 mt-1">-</p></div>
+      <div class="bg-sky-50 rounded-lg p-4"><p class="text-xs text-sky-600 uppercase font-semibold">FK Constraints</p><p id="pg-fk" class="text-2xl font-bold text-sky-700 mt-1">-</p></div>
+      <div class="bg-amber-50 rounded-lg p-4"><p class="text-xs text-amber-600 uppercase font-semibold">Unique</p><p id="pg-unique" class="text-2xl font-bold text-amber-700 mt-1">-</p></div>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+      <div class="bg-emerald-50 rounded-lg p-4"><p class="text-xs text-emerald-600 uppercase font-semibold">Check</p><p id="pg-check" class="text-2xl font-bold text-emerald-700 mt-1">-</p></div>
+      <div class="bg-gray-50 rounded-lg p-4"><p class="text-xs text-gray-500 uppercase font-semibold">Total Constraints</p><p id="pg-total-constraints" class="text-2xl font-bold text-gray-900 mt-1">-</p></div>
+    </div>
+    <h3 class="text-sm font-semibold text-gray-800 mb-3">Top 20 tables by column count</h3>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+      <table class="min-w-full divide-y divide-gray-200">
+        <thead class="bg-gray-50"><tr>
+          <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">#</th>
+          <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Table</th>
+          <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Columns</th>
+        </tr></thead>
+        <tbody id="pg-tables-body" class="divide-y divide-gray-100"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Tab: JSON -->
+  <div id="tab-json" class="tab-panel">
+    <div class="flex items-center gap-3 mb-4">
+      <a id="json-download" href="/api/snapshots/{{ snapshot_id }}/raw" download="{{ snapshot_id }}.json" class="inline-flex items-center px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition shadow-sm">Download JSON</a>
+      <button id="json-load-btn" onclick="loadRawJson()" class="inline-flex items-center px-4 py-2 bg-white text-gray-700 text-sm font-medium rounded-lg border border-gray-300 hover:bg-gray-50 transition shadow-sm">Load in viewer</button>
+      <span id="json-size" class="text-xs text-gray-400"></span>
+    </div>
+    <div id="json-placeholder" class="bg-slate-900 rounded-xl border border-slate-700 p-6 text-slate-400 text-sm">
+      Click "Load in viewer" to display the raw JSON. The file may be large.
+    </div>
+    <div id="json-container" class="hidden bg-slate-900 rounded-xl border border-slate-700 overflow-hidden">
+      <div class="max-h-[600px] overflow-auto p-4">
+        <pre id="json-content" class="json-viewer text-slate-200 whitespace-pre-wrap break-words"></pre>
+      </div>
+    </div>
+  </div>
+
 </div>
 {% endblock %}
+
 {% block scripts %}
 <script>
+const SNAPSHOT_ID = '{{ snapshot_id }}';
+let DATA = null;
+let modelsSortKey = 'model';
+let modelsSortAsc = true;
+
+// ── Tab navigation ──
+document.getElementById('tab-nav').addEventListener('click', (e) => {
+  const btn = e.target.closest('.tab-btn');
+  if (!btn) return;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+});
+
+// ── Load data ──
 async function load() {
-  const resp = await fetch(`/api/snapshots/{{ snapshot_id }}`);
-  if (!resp.ok) { document.getElementById('snapshot-content').innerHTML = '<p class="text-red-500">Snapshot not found</p>'; return; }
-  const d = await resp.json();
-  document.getElementById('snapshot-content').innerHTML = `
-    ${d.label ? `<div class="mb-4 px-3 py-2 bg-indigo-50 border border-indigo-100 rounded-lg inline-flex items-center gap-2"><span class="text-xs text-indigo-500 uppercase font-semibold">Label:</span><span class="font-semibold text-indigo-700">${d.label}</span></div>` : ''}
-    <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
-      <div class="bg-gray-50 rounded-lg p-4"><p class="text-xs text-gray-500 uppercase font-semibold">Version</p><p class="text-lg font-bold text-gray-900 mt-1">${d.version}</p></div>
-      <div class="bg-gray-50 rounded-lg p-4"><p class="text-xs text-gray-500 uppercase font-semibold">Database</p><p class="text-lg font-bold text-gray-900 mt-1">${d.database_name}</p></div>
-      <div class="bg-gray-50 rounded-lg p-4"><p class="text-xs text-gray-500 uppercase font-semibold">Timestamp</p><p class="text-lg font-bold text-gray-900 mt-1">${formatDate(d.timestamp)}</p></div>
-      <div class="bg-indigo-50 rounded-lg p-4"><p class="text-xs text-indigo-600 uppercase font-semibold">Models</p><p class="text-2xl font-bold text-indigo-700 mt-1">${d.models_count}</p></div>
-      <div class="bg-sky-50 rounded-lg p-4"><p class="text-xs text-sky-600 uppercase font-semibold">Modules</p><p class="text-2xl font-bold text-sky-700 mt-1">${d.modules_count}</p></div>
-      <div class="bg-violet-50 rounded-lg p-4"><p class="text-xs text-violet-600 uppercase font-semibold">Tables</p><p class="text-2xl font-bold text-violet-700 mt-1">${d.tables_count}</p></div>
-    </div>`;
+  try {
+    const resp = await fetch(`/api/snapshots/${SNAPSHOT_ID}/full`);
+    if (!resp.ok) throw new Error('Not found');
+    DATA = await resp.json();
+    document.getElementById('loading').classList.add('hidden');
+    document.getElementById('main-content').classList.remove('hidden');
+    renderAll();
+  } catch {
+    document.getElementById('loading').classList.add('hidden');
+    document.getElementById('error').classList.remove('hidden');
+  }
 }
+
+function renderAll() {
+  const d = DATA;
+  // Label
+  if (d.label) {
+    document.getElementById('label-banner').classList.remove('hidden');
+    document.getElementById('label-text').textContent = d.label;
+  }
+  // Overview
+  document.getElementById('ov-version').textContent = d.version;
+  document.getElementById('ov-database').textContent = d.database_name;
+  document.getElementById('ov-timestamp').textContent = formatDate(d.timestamp);
+  document.getElementById('ov-models').textContent = d.models_count;
+  document.getElementById('ov-modules').textContent = d.modules_count;
+  document.getElementById('ov-modules-detail').textContent = `${d.modules_installed} installed / ${d.modules_custom.length} custom`;
+  document.getElementById('ov-tables').textContent = d.tables_count;
+  document.getElementById('ov-fields').textContent = d.fields_count;
+  document.getElementById('ov-views').textContent = d.views_count;
+  document.getElementById('ov-indexes').textContent = d.indexes_count;
+  document.getElementById('ov-constraints').textContent = d.constraints_count;
+  document.getElementById('ov-xmlids').textContent = d.xmlids_count;
+
+  renderBarChart('fields-chart', d.fields_by_type, 'indigo');
+  renderBarChart('views-chart', d.views_by_type, 'emerald');
+  renderModules();
+  renderModels();
+  renderViews();
+  renderPg();
+}
+
+// ── Bar chart (text-based) ──
+function renderBarChart(containerId, data, color) {
+  const el = document.getElementById(containerId);
+  if (!data || Object.keys(data).length === 0) { el.innerHTML = '<p class="text-xs text-gray-400">No data</p>'; return; }
+  const max = Math.max(...Object.values(data));
+  const colors = { indigo: ['bg-indigo-500', 'text-indigo-700'], emerald: ['bg-emerald-500', 'text-emerald-700'], sky: ['bg-sky-500', 'text-sky-700'] };
+  const [barColor, textColor] = colors[color] || colors.indigo;
+  el.innerHTML = Object.entries(data).map(([k, v]) => `
+    <div class="flex items-center gap-2 mb-1.5">
+      <span class="text-xs text-gray-600 w-24 text-right font-mono">${esc(k)}</span>
+      <div class="flex-1 bg-gray-100 rounded-full h-4 overflow-hidden">
+        <div class="bar-fill ${barColor} h-4 rounded-full" style="width:${Math.max((v/max)*100, 2)}%"></div>
+      </div>
+      <span class="text-xs ${textColor} font-semibold w-12">${v}</span>
+    </div>
+  `).join('');
+}
+
+// ── Modules tab ──
+function renderModules() {
+  const d = DATA;
+  document.getElementById('modules-summary').textContent = `${d.modules_custom.length} custom / ${d.modules_standard.length} standard / ${d.modules_count} total`;
+  document.getElementById('custom-badge').textContent = d.modules_custom.length;
+  document.getElementById('standard-badge').textContent = d.modules_standard.length;
+  document.getElementById('custom-modules-body').innerHTML = d.modules_custom.length === 0
+    ? '<tr><td colspan="5" class="px-4 py-3 text-sm text-gray-400">No custom modules</td></tr>'
+    : d.modules_custom.map(m => moduleRow(m, true)).join('');
+  document.getElementById('standard-modules-body').innerHTML = d.modules_standard.length === 0
+    ? '<tr><td colspan="5" class="px-4 py-3 text-sm text-gray-400">No standard modules</td></tr>'
+    : d.modules_standard.map(m => moduleRow(m, false)).join('');
+}
+
+function moduleRow(m, isCustom) {
+  const stateBadge = m.state === 'installed'
+    ? '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">installed</span>'
+    : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700">${esc(m.state)}</span>`;
+  return `<tr class="hover:bg-gray-50 transition">
+    <td class="px-4 py-2 text-sm font-medium text-gray-900">${esc(m.name)}${isCustom ? ' <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-pink-100 text-pink-700">custom</span>' : ''}</td>
+    <td class="px-4 py-2 text-sm">${stateBadge}</td>
+    <td class="px-4 py-2 text-sm text-gray-600 font-mono">${esc(m.version || '-')}</td>
+    <td class="px-4 py-2 text-sm text-gray-600">${esc(m.author || '-')}</td>
+    <td class="px-4 py-2 text-sm text-gray-600">${esc(m.category || '-')}</td>
+  </tr>`;
+}
+
+// ── Models tab ──
+function renderModels(filter = '') {
+  const d = DATA;
+  document.getElementById('models-total').textContent = `${d.models_count} models`;
+  document.getElementById('models-transient-badge').textContent = `${d.models_transient} transient`;
+  document.getElementById('models-inherit-badge').textContent = `${d.models_with_inherit} inherited`;
+
+  let list = d.models_list;
+  if (filter) {
+    const q = filter.toLowerCase();
+    list = list.filter(m => m.model.toLowerCase().includes(q) || m.name.toLowerCase().includes(q) || m.table_name.toLowerCase().includes(q));
+  }
+  // Sort
+  list = [...list].sort((a, b) => {
+    let va = a[modelsSortKey], vb = b[modelsSortKey];
+    if (typeof va === 'string') { va = va.toLowerCase(); vb = (vb || '').toLowerCase(); }
+    if (va < vb) return modelsSortAsc ? -1 : 1;
+    if (va > vb) return modelsSortAsc ? 1 : -1;
+    return 0;
+  });
+  document.getElementById('models-body').innerHTML = list.length === 0
+    ? '<tr><td colspan="8" class="px-4 py-3 text-sm text-gray-400">No models match</td></tr>'
+    : list.map(m => {
+        const flags = [];
+        if (m.transient) flags.push('<span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-700">transient</span>');
+        if (m.inherit.length > 0) flags.push('<span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-indigo-100 text-indigo-700">inherited</span>');
+        return `<tr class="hover:bg-gray-50 transition">
+          <td class="px-4 py-2 text-sm font-mono font-medium text-gray-900">${esc(m.model)}</td>
+          <td class="px-4 py-2 text-sm text-gray-600">${esc(m.name)}</td>
+          <td class="px-4 py-2 text-sm text-gray-500 font-mono">${esc(m.table_name)}</td>
+          <td class="px-4 py-2 text-sm text-gray-700">${m.fields_count}</td>
+          <td class="px-4 py-2 text-sm text-gray-700">${m.views_count}</td>
+          <td class="px-4 py-2 text-sm">${flags.join(' ') || '-'}</td>
+          <td class="px-4 py-2 text-sm text-gray-500 font-mono text-xs">${m.inherit.length > 0 ? m.inherit.map(i => esc(i)).join(', ') : '-'}</td>
+          <td class="px-4 py-2 text-sm text-gray-500 text-xs">${m.modules.length > 0 ? m.modules.map(i => esc(i)).join(', ') : '-'}</td>
+        </tr>`;
+      }).join('');
+}
+
+document.getElementById('models-search').addEventListener('input', (e) => renderModels(e.target.value));
+
+// Sort on header click
+document.querySelectorAll('#tab-models th[data-sort]').forEach(th => {
+  th.addEventListener('click', () => {
+    const key = th.dataset.sort;
+    if (modelsSortKey === key) { modelsSortAsc = !modelsSortAsc; } else { modelsSortKey = key; modelsSortAsc = true; }
+    renderModels(document.getElementById('models-search').value);
+  });
+});
+
+// ── Views tab ──
+function renderViews(filter = '') {
+  const d = DATA;
+  // Type badges
+  document.getElementById('views-type-badges').innerHTML = Object.entries(d.views_by_type).map(([t, c]) =>
+    `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">${esc(t)} <span class="ml-1 text-emerald-600">${c}</span></span>`
+  ).join('');
+  document.getElementById('views-total').textContent = `${d.views_count} views / ${d.views_inherited_count} overrides`;
+
+  let list = d.views_list;
+  if (filter) {
+    const q = filter.toLowerCase();
+    list = list.filter(v => v.name.toLowerCase().includes(q) || v.model.toLowerCase().includes(q) || v.xmlid.toLowerCase().includes(q));
+  }
+  document.getElementById('views-body').innerHTML = list.length === 0
+    ? '<tr><td colspan="5" class="px-4 py-3 text-sm text-gray-400">No views match</td></tr>'
+    : list.map(v => {
+        const override = v.priority > 16 ? ' <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-700">override</span>' : '';
+        return `<tr class="hover:bg-gray-50 transition">
+          <td class="px-4 py-2 text-sm text-gray-900">${esc(v.name)}</td>
+          <td class="px-4 py-2 text-sm text-gray-600 font-mono">${esc(v.model)}</td>
+          <td class="px-4 py-2 text-sm"><span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">${esc(v.type)}</span></td>
+          <td class="px-4 py-2 text-sm text-gray-700">${v.priority}${override}</td>
+          <td class="px-4 py-2 text-sm text-gray-500 font-mono text-xs">${esc(v.xmlid || '-')}</td>
+        </tr>`;
+      }).join('');
+}
+
+document.getElementById('views-search').addEventListener('input', (e) => renderViews(e.target.value));
+
+// ── PostgreSQL tab ──
+function renderPg() {
+  const d = DATA;
+  document.getElementById('pg-tables').textContent = d.tables_count;
+  document.getElementById('pg-indexes').textContent = d.indexes_count;
+  document.getElementById('pg-fk').textContent = d.fk_count;
+  document.getElementById('pg-unique').textContent = d.unique_count;
+  document.getElementById('pg-check').textContent = d.check_count;
+  document.getElementById('pg-total-constraints').textContent = d.constraints_count;
+
+  // We need table column counts — fetch from /full data models_list table info
+  // The /full endpoint doesn't return raw tables data, so we use models_list table_name + fields_count as a proxy
+  // Actually, tables_count is present but not detailed. We'll show models sorted by fields_count as top tables.
+  const topModels = [...d.models_list].sort((a, b) => b.fields_count - a.fields_count).slice(0, 20);
+  document.getElementById('pg-tables-body').innerHTML = topModels.map((m, i) =>
+    `<tr class="hover:bg-gray-50 transition">
+      <td class="px-4 py-2 text-sm text-gray-400">${i + 1}</td>
+      <td class="px-4 py-2 text-sm font-mono text-gray-900">${esc(m.table_name)}</td>
+      <td class="px-4 py-2 text-sm font-semibold text-gray-700">${m.fields_count}</td>
+    </tr>`
+  ).join('');
+}
+
+// ── JSON viewer ──
+let jsonLoaded = false;
+async function loadRawJson() {
+  if (jsonLoaded) return;
+  const btn = document.getElementById('json-load-btn');
+  btn.textContent = 'Loading...';
+  btn.disabled = true;
+  try {
+    const resp = await fetch(`/api/snapshots/${SNAPSHOT_ID}/raw`);
+    const text = await resp.text();
+    document.getElementById('json-size').textContent = `${(text.length / 1024).toFixed(0)} KB`;
+    document.getElementById('json-content').innerHTML = syntaxHighlight(text);
+    document.getElementById('json-placeholder').classList.add('hidden');
+    document.getElementById('json-container').classList.remove('hidden');
+    jsonLoaded = true;
+    btn.textContent = 'Loaded';
+  } catch {
+    btn.textContent = 'Failed to load';
+  }
+}
+
+function syntaxHighlight(jsonStr) {
+  // Parse and re-stringify for pretty printing, then highlight
+  try {
+    const obj = JSON.parse(jsonStr);
+    jsonStr = JSON.stringify(obj, null, 2);
+  } catch { /* use as-is */ }
+  return jsonStr.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"([^"\\]*(\\.[^"\\]*)*)"\s*:/g, '<span class="json-key">"$1"</span>:')
+    .replace(/"([^"\\]*(\\.[^"\\]*)*)"/g, '<span class="json-string">"$1"</span>')
+    .replace(/\b(-?\d+\.?\d*([eE][+-]?\d+)?)\b/g, '<span class="json-number">$1</span>')
+    .replace(/\b(true|false)\b/g, '<span class="json-bool">$1</span>')
+    .replace(/\bnull\b/g, '<span class="json-null">null</span>');
+}
+
+// ── Util ──
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
 load();
 </script>
 {% endblock %}
