@@ -1,0 +1,43 @@
+# Known renames for Odoo 18.0 -> 19.0
+# Major: ~130 model renames, HR refactoring, group system overhaul
+
+[model_renames]
+"hr.leave" = "hr.time.off"
+"hr.leave.type" = "hr.time.off.type"
+"hr.leave.allocation" = "hr.time.off.allocation"
+"hr.leave.report" = "hr.time.off.report"
+"hr.payslip" = "hr.pay.slip"
+"hr.payslip.line" = "hr.pay.slip.line"
+"hr.payslip.run" = "hr.pay.slip.run"
+"hr.payslip.input" = "hr.pay.slip.input"
+"hr.payslip.input.type" = "hr.pay.slip.input.type"
+"hr.payslip.worked_days" = "hr.pay.slip.worked.days"
+"account.analytic.line" = "account.analytic.entry"
+"account.analytic.account" = "account.analytic.plan.account"
+"account.bank.statement.line" = "account.bank.transaction"
+"project.task.type" = "project.stage"
+"stock.warehouse.orderpoint" = "stock.reorder.rule"
+"stock.production.lot" = "stock.lot"
+"mailing.trace" = "mailing.event"
+"mailing.contact.subscription" = "mailing.list.member"
+"crm.lead.scoring.frequency" = "crm.scoring.rule"
+
+[field_renames.hr_employee]
+job_id = "position_id"
+job_title = "position_title"
+leave_manager_id = "time_off_manager_id"
+
+[field_renames.account_move_line]
+analytic_account_id = "analytic_plan_account_id"
+analytic_line_ids = "analytic_entry_ids"
+analytic_tag_ids = "analytic_distribution"
+
+[field_renames.project_task]
+kanban_state = "state"
+
+[field_renames.stock_move]
+production_id = "manufacturing_order_id"
+
+[special_migrations]
+group_system = "Group system overhaul: group_ prefix -> grp_ prefix"
+hr_refactoring = "Complete HR module refactoring with model renames"

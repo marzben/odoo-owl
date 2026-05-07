@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Odoo Shift - Validations{% endblock %}
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-2xl font-bold text-gray-900">Validation Reports</h1>
+  <p class="mt-1 text-sm text-gray-500">Pre and post migration validation checks</p>
+</div>
+<div id="validations-list" class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+  <div class="p-8 text-center text-gray-400"><p>Loading...</p></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+async function load() {
+  try {
+    const data = await (await fetch('/api/validations/')).json();
+    const el = document.getElementById('validations-list');
+    if (data.length === 0) {
+      el.innerHTML = '<div class="p-12 text-center"><p class="text-gray-400">No validations yet.</p></div>';
+    } else {
+      el.innerHTML = `<table class="min-w-full divide-y divide-gray-200">
+        <thead class="bg-gray-50"><tr><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">ID</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Phase</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Checks</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Passed</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Failures</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Timestamp</th></tr></thead>
+        <tbody class="bg-white divide-y divide-gray-100">${data.map(v => `<tr class="hover:bg-gray-50 transition"><td class="px-6 py-3 text-sm"><a href="/validations/${v.id}" class="text-indigo-600 hover:text-indigo-800 font-medium">${v.id}</a></td><td class="px-6 py-3 text-sm"><span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700">${v.phase}</span></td><td class="px-6 py-3 text-sm text-gray-700">${v.total_checks}</td><td class="px-6 py-3 text-sm"><span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">${v.passed}</span></td><td class="px-6 py-3 text-sm">${v.failures > 0 ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">${v.failures}</span>` : '<span class="text-gray-400">0</span>'}</td><td class="px-6 py-3 text-sm text-gray-500">${formatDate(v.timestamp)}</td></tr>`).join('')}</tbody></table>`;
+    }
+  } catch (e) { document.getElementById('validations-list').innerHTML = '<div class="p-8 text-center text-red-500">Failed to load</div>'; }
+}
+load();
+</script>
+{% endblock %}

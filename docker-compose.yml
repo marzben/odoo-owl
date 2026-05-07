@@ -1,0 +1,74 @@
+###############################################################################
+# Docker Compose pour tester Odoo Shift avec de vraies bases Odoo.
+#
+# Usage :
+#   docker compose up -d
+#   # Attendre ~30 secondes que les bases s'initialisent, puis :
+#   ODOO_TEST_DSN="postgresql://odoo:odoo@localhost:5416/odoo16" pytest -m integration -v
+#
+# Ou pour tester la migration complete :
+#   oshift snapshot "postgresql://odoo:odoo@localhost:5415/odoo15" -v 15.0 -o snapshots/v15.json
+#   oshift snapshot "postgresql://odoo:odoo@localhost:5416/odoo16" -v 16.0 -o snapshots/v16.json
+#   oshift analyze snapshots/v15.json snapshots/v16.json -o analysis.json
+#   oshift web
+#
+# Nettoyage :
+#   docker compose down -v
+###############################################################################
+
+services:
+  # ─── Base PostgreSQL pour Odoo 15 ───
+  pg15:
+    image: postgres:14
+    environment:
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: odoo
+      POSTGRES_DB: odoo15
+    ports:
+      - "5415:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U odoo -d odoo15"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  # ─── Odoo 15 (init base uniquement, s'arrête après) ───
+  odoo15-init:
+    image: odoo:15.0
+    platform: linux/amd64
+    depends_on:
+      pg15:
+        condition: service_healthy
+    environment:
+      HOST: pg15
+      USER: odoo
+      PASSWORD: odoo
+    command: ["--init", "base,sale,purchase,account,stock", "--stop-after-init", "-d", "odoo15"]
+
+  # ─── Base PostgreSQL pour Odoo 16 ───
+  pg16:
+    image: postgres:14
+    environment:
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: odoo
+      POSTGRES_DB: odoo16
+    ports:
+      - "5416:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U odoo -d odoo16"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  # ─── Odoo 16 (init base uniquement, s'arrête après) ───
+  odoo16-init:
+    image: odoo:16.0
+    platform: linux/amd64
+    depends_on:
+      pg16:
+        condition: service_healthy
+    environment:
+      HOST: pg16
+      USER: odoo
+      PASSWORD: odoo
+    command: ["--init", "base,sale,purchase,account,stock", "--stop-after-init", "-d", "odoo16"]

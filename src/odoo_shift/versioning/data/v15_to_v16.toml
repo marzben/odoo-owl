@@ -1,0 +1,12 @@
+# Known renames for Odoo 15.0 -> 16.0
+# Major: Translation system migration (ir.translation -> JSONB)
+
+[model_renames]
+
+[field_renames.sale_order]
+note = "narration"
+
+[field_renames.account_move]
+
+[special_migrations]
+translation_system = "ir.translation table removed, translations moved to JSONB columns"

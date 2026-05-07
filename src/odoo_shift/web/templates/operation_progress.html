@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Odoo Shift - Operation Progress{% endblock %}
+{% block content %}
+<div class="mb-6">
+  <a href="/" class="text-sm text-indigo-600 hover:text-indigo-800">&larr; Back to Dashboard</a>
+  <h1 class="text-2xl font-bold text-gray-900 mt-2">Operation: {{ task_id }}</h1>
+</div>
+
+<div id="task-info" class="mb-4"><p class="text-gray-400">Loading...</p></div>
+
+<div class="mb-6">
+  <div class="flex items-center justify-between mb-1">
+    <span class="text-sm font-medium text-gray-700">Progress</span>
+    <span id="progress-pct" class="text-sm text-gray-500">0%</span>
+  </div>
+  <div class="w-full bg-gray-200 rounded-full h-3">
+    <div id="progress-fill" class="h-3 rounded-full transition-all duration-300 bg-indigo-600" style="width:0%"></div>
+  </div>
+</div>
+
+<h2 class="text-lg font-semibold text-gray-900 mb-3">Live Events</h2>
+<div id="log-container" class="log-container bg-slate-900 text-slate-200 text-sm p-4 rounded-xl max-h-[500px] overflow-y-auto border border-slate-700"></div>
+
+<div id="result-link" class="hidden mt-6">
+  <a id="result-anchor" href="#" class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2.5 px-5 rounded-lg text-sm transition shadow-sm">View Result &rarr;</a>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const taskId = '{{ task_id }}';
+const logEl = document.getElementById('log-container');
+const progressFill = document.getElementById('progress-fill');
+const progressPct = document.getElementById('progress-pct');
+const resultLink = document.getElementById('result-link');
+const resultAnchor = document.getElementById('result-anchor');
+
+async function loadTask() {
+  const tasks = await (await fetch('/api/operations/')).json();
+  const task = tasks.find(t => t.id === taskId);
+  if (!task) { document.getElementById('task-info').innerHTML = '<p class="text-red-500 font-medium">Task not found</p>'; return; }
+
+  const statusColors = { pending: 'bg-gray-100 text-gray-600', running: 'bg-blue-100 text-blue-800', completed: 'bg-emerald-100 text-emerald-800', failed: 'bg-red-100 text-red-800' };
+  document.getElementById('task-info').innerHTML = `
+    <div class="flex flex-wrap gap-3">
+      <div class="bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500">Operation:</span> <strong class="capitalize">${task.operation}</strong></div>
+      <div class="bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500">Status:</span> <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[task.status] || ''}">${task.status}</span></div>
+      ${task.created_at ? `<div class="bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500">Started:</span> ${formatDate(task.created_at)}</div>` : ''}
+    </div>`;
+
+  if (task.status === 'completed' || task.status === 'failed') { showResult(task); return; }
+
+  const source = new EventSource(`/api/operations/${taskId}/stream`);
+  let eventCount = 0;
+  source.onmessage = (event) => {
+    const msg = JSON.parse(event.data);
+    if (msg.type === '__done__') { source.close(); progressFill.style.width = '100%'; progressPct.textContent = '100%'; refreshTask(); return; }
+    eventCount++;
+    const pct = Math.min(eventCount * 2, 95);
+    progressFill.style.width = pct + '%'; progressPct.textContent = pct + '%';
+    const line = document.createElement('div');
+    line.className = 'py-0.5 border-b border-slate-800 fade-in';
+    const typeBadge = msg.type ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-slate-700 text-slate-300 mr-2">${msg.type}</span>` : '';
+    line.innerHTML = typeBadge + escapeHtml(msg.message);
+    logEl.appendChild(line); logEl.scrollTop = logEl.scrollHeight;
+  };
+  source.onerror = () => { source.close(); refreshTask(); };
+}
+
+async function refreshTask() {
+  const tasks = await (await fetch('/api/operations/')).json();
+  const task = tasks.find(t => t.id === taskId);
+  if (task) showResult(task);
+}
+
+function showResult(task) {
+  const color = task.status === 'completed' ? 'bg-emerald-500' : 'bg-red-500';
+  progressFill.className = `h-3 rounded-full transition-all duration-300 ${color}`;
+  progressFill.style.width = '100%'; progressPct.textContent = '100%';
+
+  if (task.status === 'failed' && task.error) {
+    const line = document.createElement('div');
+    line.className = 'py-1 text-red-400 font-medium';
+    line.textContent = 'ERROR: ' + task.error;
+    logEl.appendChild(line);
+  }
+  if (task.status === 'completed' && task.result_id) {
+    const opMap = { snapshot: '/snapshots/', analyze: '/analyses', plan: '/plans', migrate: '/executions', validate: '/validations' };
+    const base = opMap[task.operation] || '/';
+    resultAnchor.href = base.endsWith('/') ? base + task.result_id : base;
+    resultAnchor.textContent = `View ${task.operation} result: ${task.result_id}`;
+    resultLink.classList.remove('hidden');
+  }
+}
+
+function escapeHtml(str) { const d = document.createElement('div'); d.textContent = str; return d.innerHTML; }
+loadTask();
+</script>
+{% endblock %}

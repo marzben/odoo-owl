@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Snapshot {{ snapshot_id }}{% endblock %}
+{% block content %}
+<div class="mb-6">
+  <a href="/snapshots" class="text-sm text-indigo-600 hover:text-indigo-800">&larr; Back to Snapshots</a>
+  <h1 class="text-2xl font-bold text-gray-900 mt-2">Snapshot: {{ snapshot_id }}</h1>
+</div>
+<div id="snapshot-content" class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+  <p class="text-gray-400">Loading...</p>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+async function load() {
+  const resp = await fetch(`/api/snapshots/{{ snapshot_id }}`);
+  if (!resp.ok) { document.getElementById('snapshot-content').innerHTML = '<p class="text-red-500">Snapshot not found</p>'; return; }
+  const d = await resp.json();
+  document.getElementById('snapshot-content').innerHTML = `
+    ${d.label ? `<div class="mb-4 px-3 py-2 bg-indigo-50 border border-indigo-100 rounded-lg inline-flex items-center gap-2"><span class="text-xs text-indigo-500 uppercase font-semibold">Label:</span><span class="font-semibold text-indigo-700">${d.label}</span></div>` : ''}
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+      <div class="bg-gray-50 rounded-lg p-4"><p class="text-xs text-gray-500 uppercase font-semibold">Version</p><p class="text-lg font-bold text-gray-900 mt-1">${d.version}</p></div>
+      <div class="bg-gray-50 rounded-lg p-4"><p class="text-xs text-gray-500 uppercase font-semibold">Database</p><p class="text-lg font-bold text-gray-900 mt-1">${d.database_name}</p></div>
+      <div class="bg-gray-50 rounded-lg p-4"><p class="text-xs text-gray-500 uppercase font-semibold">Timestamp</p><p class="text-lg font-bold text-gray-900 mt-1">${formatDate(d.timestamp)}</p></div>
+      <div class="bg-indigo-50 rounded-lg p-4"><p class="text-xs text-indigo-600 uppercase font-semibold">Models</p><p class="text-2xl font-bold text-indigo-700 mt-1">${d.models_count}</p></div>
+      <div class="bg-sky-50 rounded-lg p-4"><p class="text-xs text-sky-600 uppercase font-semibold">Modules</p><p class="text-2xl font-bold text-sky-700 mt-1">${d.modules_count}</p></div>
+      <div class="bg-violet-50 rounded-lg p-4"><p class="text-xs text-violet-600 uppercase font-semibold">Tables</p><p class="text-2xl font-bold text-violet-700 mt-1">${d.tables_count}</p></div>
+    </div>`;
+}
+load();
+</script>
+{% endblock %}

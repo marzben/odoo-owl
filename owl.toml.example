@@ -1,0 +1,50 @@
+# Odoo OWL Configuration
+
+[database]
+# Default connection timeout in seconds
+connect_timeout = 10
+# Statement timeout in milliseconds (0 = no limit)
+statement_timeout = 300000
+
+[analysis]
+# Minimum similarity score to consider a rename (0.0 - 1.0)
+rename_threshold = 0.70
+# Minimum score for user confirmation range
+rename_confirm_threshold = 0.50
+# Weights for rename scoring signals
+[analysis.weights]
+name_similarity = 0.30
+same_ttype = 0.25
+same_relation = 0.15
+xmlid_similarity = 0.20
+same_attributes = 0.10
+
+[migration]
+# Default execution mode: "live", "dry_run", "explain"
+default_mode = "dry_run"
+# Enable SQLite checkpoints for recovery
+enable_checkpoints = true
+# Checkpoint database path
+checkpoint_db = ".owl_checkpoints.db"
+# Transaction isolation level
+isolation_level = "serializable"
+
+[validation]
+# Run pre-checks before migration
+pre_checks = true
+# Run post-checks after migration
+post_checks = true
+# Fail migration on pre-check warnings
+strict_pre_checks = false
+
+[reporting]
+# Default report format: "html", "json", "markdown"
+default_format = "html"
+# Output directory for reports
+output_dir = "./reports"
+
+[web]
+# Web interface host
+host = "127.0.0.1"
+# Web interface port
+port = 8080

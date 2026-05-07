@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-gray-50">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Odoo Shift{% endblock %}</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+    }
+  }
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  .log-container { font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .fade-in { animation: fadeIn 0.3s ease; }
+  @keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+  .animate-pulse-dot { animation: pulse-dot 1.5s ease-in-out infinite; }
+</style>
+{% block head %}{% endblock %}
+</head>
+<body class="h-full font-sans text-gray-900 antialiased">
+
+<!-- Navbar -->
+<nav class="bg-indigo-600 shadow-lg">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="flex items-center justify-between h-14">
+      <a href="/" class="text-white font-bold text-lg tracking-tight">Odoo Shift</a>
+      <div class="flex items-center space-x-1">
+        <a href="/" class="text-indigo-100 hover:text-white hover:bg-indigo-500 px-3 py-1.5 rounded-md text-sm font-medium transition">Dashboard</a>
+        <a href="/snapshots" class="text-indigo-100 hover:text-white hover:bg-indigo-500 px-3 py-1.5 rounded-md text-sm font-medium transition">Snapshots</a>
+        <a href="/analyses" class="text-indigo-100 hover:text-white hover:bg-indigo-500 px-3 py-1.5 rounded-md text-sm font-medium transition">Analyses</a>
+        <a href="/plans" class="text-indigo-100 hover:text-white hover:bg-indigo-500 px-3 py-1.5 rounded-md text-sm font-medium transition">Plans</a>
+        <a href="/executions" class="text-indigo-100 hover:text-white hover:bg-indigo-500 px-3 py-1.5 rounded-md text-sm font-medium transition">Executions</a>
+        <a href="/validations" class="text-indigo-100 hover:text-white hover:bg-indigo-500 px-3 py-1.5 rounded-md text-sm font-medium transition">Validations</a>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- Content -->
+<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+  {% block content %}{% endblock %}
+</main>
+
+<!-- Footer -->
+<footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 border-t border-gray-200 mt-8">
+  <p class="text-center text-xs text-gray-400">Odoo Shift v{{ version | default('0.1.0') }}</p>
+</footer>
+
+<script src="/static/js/app.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Plan {{ plan_id }}{% endblock %}
+{% block content %}
+<div class="mb-6">
+  <a href="/plans" class="text-sm text-indigo-600 hover:text-indigo-800">&larr; Back to Plans</a>
+  <h1 class="text-2xl font-bold text-gray-900 mt-2">Migration Plan: {{ plan_id }}</h1>
+</div>
+<div id="plan-content" class="mb-6"><p class="text-gray-400">Loading...</p></div>
+
+<div class="flex items-center gap-4 mb-4">
+  <h2 class="text-lg font-semibold text-gray-900">Operations</h2>
+  <select id="phase-filter" class="rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-1.5">
+    <option value="">All phases</option>
+    <option value="pre_validation">Pre-Validation</option>
+    <option value="schema_migration">Schema Migration</option>
+    <option value="data_migration">Data Migration</option>
+    <option value="post_migration">Post Migration</option>
+    <option value="post_validation">Post Validation</option>
+  </select>
+</div>
+<div id="operations-list" class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+const planId = '{{ plan_id }}';
+async function loadPlan() {
+  const resp = await fetch(`/api/plans/${planId}`);
+  if (!resp.ok) { document.getElementById('plan-content').innerHTML = '<p class="text-red-500">Not found</p>'; return; }
+  const data = await resp.json();
+  document.getElementById('plan-content').innerHTML = `
+    <div class="flex flex-wrap gap-3">
+      <div class="bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500">Version:</span> <strong>${data.source_version} &rarr; ${data.target_version}</strong></div>
+      <div class="bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500">Operations:</span> <strong>${data.total_operations}</strong></div>
+      <div class="bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500">Destructive:</span> <strong class="text-red-600">${data.destructive_operations}</strong></div>
+    </div>`;
+  loadOps();
+}
+async function loadOps(phase) {
+  let url = `/api/plans/${planId}/operations`;
+  if (phase) url += `?phase=${phase}`;
+  const ops = await (await fetch(url)).json();
+  document.getElementById('operations-list').innerHTML = ops.length === 0 ? '<div class="p-6 text-center text-gray-400">No operations</div>' :
+    `<table class="min-w-full divide-y divide-gray-200"><thead class="bg-gray-50"><tr><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">#</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Phase</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Type</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Description</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Destructive</th></tr></thead>
+    <tbody class="divide-y divide-gray-100">${ops.map((op, i) => `<tr class="hover:bg-gray-50"><td class="px-6 py-3 text-sm text-gray-400">${i+1}</td><td class="px-6 py-3 text-sm"><span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700">${op.phase}</span></td><td class="px-6 py-3 text-sm text-gray-700">${op.type}</td><td class="px-6 py-3 text-sm text-gray-900">${op.description}</td><td class="px-6 py-3 text-sm">${op.destructive ? '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">Yes</span>' : ''}</td></tr>`).join('')}</tbody></table>`;
+}
+document.getElementById('phase-filter').addEventListener('change', e => loadOps(e.target.value));
+loadPlan();
+</script>
+{% endblock %}

@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+*.egg
+dist/
+build/
+
+# Virtual environment
+.venv/
+
+# Runtime / generated artifacts
+oshift_workspace/
+.owl_checkpoints.db
+analysis.json
+plan.json
+snapshots/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE
+.vscode/
+.idea/
+
+# User config (keep .example files)
+oshift.toml
+owl.toml
+
+# OS
+.DS_Store
+Thumbs.db

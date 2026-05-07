@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Odoo Shift - Executions{% endblock %}
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-2xl font-bold text-gray-900">Migration Executions</h1>
+  <p class="mt-1 text-sm text-gray-500">Completed and running migration executions</p>
+</div>
+<div id="executions-list" class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+  <div class="p-8 text-center text-gray-400"><p>Loading...</p></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const statusBadge = { completed: 'bg-emerald-100 text-emerald-800', failed: 'bg-red-100 text-red-800', running: 'bg-blue-100 text-blue-800', pending: 'bg-gray-100 text-gray-600', rolled_back: 'bg-amber-100 text-amber-800' };
+async function load() {
+  try {
+    const data = await (await fetch('/api/executions/')).json();
+    const el = document.getElementById('executions-list');
+    if (data.length === 0) {
+      el.innerHTML = '<div class="p-12 text-center"><p class="text-gray-400">No executions yet.</p></div>';
+    } else {
+      el.innerHTML = `<table class="min-w-full divide-y divide-gray-200">
+        <thead class="bg-gray-50"><tr><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">ID</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Plan</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Mode</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Progress</th></tr></thead>
+        <tbody class="bg-white divide-y divide-gray-100">${data.map(e => `<tr class="hover:bg-gray-50 transition"><td class="px-6 py-3 text-sm"><a href="/execution/${e.id}" class="text-indigo-600 hover:text-indigo-800 font-medium">${e.id}</a></td><td class="px-6 py-3 text-sm text-gray-700">${e.plan_id}</td><td class="px-6 py-3 text-sm text-gray-700">${e.mode}</td><td class="px-6 py-3 text-sm"><span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusBadge[e.status] || 'bg-gray-100 text-gray-600'}">${e.status}</span></td><td class="px-6 py-3 text-sm text-gray-700">${e.progress_pct}%</td></tr>`).join('')}</tbody></table>`;
+    }
+  } catch (e) { document.getElementById('executions-list').innerHTML = '<div class="p-8 text-center text-red-500">Failed to load</div>'; }
+}
+load();
+</script>
+{% endblock %}
