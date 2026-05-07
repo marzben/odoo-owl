@@ -31,7 +31,8 @@
 
 <!-- Error state -->
 <div id="error" class="hidden bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-  <p class="text-red-500">Snapshot not found or failed to load.</p>
+  <p class="text-red-500 font-semibold">Failed to load snapshot</p>
+  <p id="error-detail" class="text-sm text-red-400 mt-1"></p>
 </div>
 
 <!-- Main content -->
@@ -292,17 +293,36 @@ document.getElementById('tab-nav').addEventListener('click', (e) => {
 
 // ── Load data ──
 async function load() {
+  let resp;
   try {
-    const resp = await fetch(`/api/snapshots/${SNAPSHOT_ID}/full`);
-    if (!resp.ok) throw new Error('Not found');
+    resp = await fetch(`/api/snapshots/${SNAPSHOT_ID}/full`);
+  } catch (err) {
+    return showError('Network error: ' + err.message);
+  }
+  if (!resp.ok) {
+    let detail = `HTTP ${resp.status}`;
+    try { const body = await resp.json(); detail = body.detail || detail; } catch {}
+    return showError(detail);
+  }
+  try {
     DATA = await resp.json();
+  } catch (err) {
+    return showError('Invalid JSON response: ' + err.message);
+  }
+  try {
     document.getElementById('loading').classList.add('hidden');
     document.getElementById('main-content').classList.remove('hidden');
     renderAll();
-  } catch {
-    document.getElementById('loading').classList.add('hidden');
-    document.getElementById('error').classList.remove('hidden');
+  } catch (err) {
+    console.error('Render error', err);
+    showError('Render error: ' + err.message);
   }
+}
+
+function showError(msg) {
+  document.getElementById('loading').classList.add('hidden');
+  document.getElementById('error').classList.remove('hidden');
+  document.getElementById('error-detail').textContent = msg;
 }
 
 function renderAll() {
