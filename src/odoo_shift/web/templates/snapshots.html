@@ -1,18 +1,18 @@
 {% extends "base.html" %}
 {% block title %}Odoo Shift - Snapshots{% endblock %}
 {% block content %}
-<div class="flex items-center justify-between mb-6">
+<div class="flex items-center justify-between mb-6 flex-wrap gap-4">
   <div>
-    <h1 class="text-2xl font-bold text-gray-900">Database Snapshots</h1>
-    <p class="mt-1 text-sm text-gray-500">Captured database schema snapshots</p>
+    <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Database Snapshots</h1>
+    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Captured database schema snapshots</p>
   </div>
   <form id="upload-snapshot" enctype="multipart/form-data" class="flex items-center gap-2">
-    <input type="file" name="file" accept=".json" class="text-sm text-gray-500 file:mr-2 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+    <input type="file" name="file" accept=".json" class="text-sm text-gray-500 dark:text-gray-400 file:mr-2 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-indigo-50 dark:file:bg-indigo-900/30 file:text-indigo-700 dark:file:text-indigo-300 hover:file:bg-indigo-100 dark:hover:file:bg-indigo-900/50">
     <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-lg text-sm transition shadow-sm">Upload</button>
   </form>
 </div>
-<div id="snapshots-list" class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-  <div class="p-8 text-center text-gray-400"><p>Loading...</p></div>
+<div id="snapshots-list" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+  <div class="p-8 text-center"><div class="skeleton skeleton-card mx-auto" style="max-width:400px;height:80px;"></div></div>
 </div>
 {% endblock %}
 {% block scripts %}
@@ -22,18 +22,20 @@ async function load() {
     const data = await (await fetch('/api/snapshots/')).json();
     const el = document.getElementById('snapshots-list');
     if (data.length === 0) {
-      el.innerHTML = '<div class="p-12 text-center"><p class="text-gray-400">No snapshots yet.</p><p class="text-sm text-gray-400 mt-1">Use the dashboard to capture one or upload a JSON file.</p></div>';
+      el.innerHTML = '<div class="p-12 text-center"><p class="text-gray-400 dark:text-gray-500">No snapshots yet.</p><p class="text-sm text-gray-400 dark:text-gray-500 mt-1">Use the dashboard to capture one or upload a JSON file.</p></div>';
     } else {
-      el.innerHTML = `<table class="min-w-full divide-y divide-gray-200">
-        <thead class="bg-gray-50"><tr><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">ID</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Label</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Version</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Database</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Timestamp</th></tr></thead>
-        <tbody class="bg-white divide-y divide-gray-100">${data.map(s => `<tr class="hover:bg-gray-50 transition"><td class="px-6 py-3 text-sm"><a href="/snapshots/${s.id}" class="text-indigo-600 hover:text-indigo-800 font-medium">${s.id}</a></td><td class="px-6 py-3 text-sm text-gray-700 font-medium">${s.label || '<span class="text-gray-300">-</span>'}</td><td class="px-6 py-3 text-sm text-gray-700">${s.version}</td><td class="px-6 py-3 text-sm text-gray-700">${s.database_name}</td><td class="px-6 py-3 text-sm text-gray-500">${formatDate(s.timestamp)}</td></tr>`).join('')}</tbody></table>`;
+      el.innerHTML = `<table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+        <thead class="bg-gray-50 dark:bg-gray-900"><tr><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">ID</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Label</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Version</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Database</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Timestamp</th></tr></thead>
+        <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-100 dark:divide-gray-700">${data.map(s => `<tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition"><td class="px-6 py-3 text-sm"><a href="/snapshots/${s.id}" class="text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 font-medium">${s.id}</a></td><td class="px-6 py-3 text-sm text-gray-700 dark:text-gray-300 font-medium">${s.label || '<span class="text-gray-300 dark:text-gray-600">-</span>'}</td><td class="px-6 py-3 text-sm"><span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300">${s.version}</span></td><td class="px-6 py-3 text-sm text-gray-700 dark:text-gray-300">${s.database_name}</td><td class="px-6 py-3 text-sm text-gray-500 dark:text-gray-400">${formatDate(s.timestamp)}</td></tr>`).join('')}</tbody></table>`;
     }
   } catch (e) { document.getElementById('snapshots-list').innerHTML = '<div class="p-8 text-center text-red-500">Failed to load</div>'; }
 }
 document.getElementById('upload-snapshot').addEventListener('submit', async (e) => {
   e.preventDefault();
+  const btn = e.target.querySelector('button');
+  setButtonLoading(btn, true, 'Uploading...');
   const resp = await fetch('/api/snapshots/upload', { method: 'POST', body: new FormData(e.target) });
-  if (resp.ok) { location.reload(); } else { showToast('Upload failed', 'error'); }
+  if (resp.ok) { showToast('Snapshot uploaded', 'success'); location.reload(); } else { showToast('Upload failed', 'error'); setButtonLoading(btn, false); }
 });
 load();
 </script>

@@ -52,6 +52,8 @@ class MigrationSettings(BaseModel):
     enable_checkpoints: bool = True
     checkpoint_db: str = ".oshift_checkpoints.db"
     isolation_level: str = "serializable"
+    max_retries: int = 5
+    retry_base_delay_ms: int = 100
 
 
 class ValidationSettings(BaseModel):

@@ -5,6 +5,11 @@ from __future__ import annotations
 from odoo_shift.utils.naming import model_to_table
 
 
+def _escape_literal(value: str) -> str:
+    """Escape a string literal for safe inclusion in SQL (prevent injection)."""
+    return value.replace("'", "''")
+
+
 def sql_rename_table(old_table: str, new_table: str) -> str:
     return f'ALTER TABLE "{old_table}" RENAME TO "{new_table}";'
 
@@ -21,6 +26,17 @@ def sql_rename_column_rollback(table: str, old_col: str, new_col: str) -> str:
     return f'ALTER TABLE "{table}" RENAME COLUMN "{new_col}" TO "{old_col}";'
 
 
+def _if_table_exists(table: str, stmt: str) -> str:
+    """Wrap a statement so it only runs if the table exists."""
+    safe_table = _escape_literal(table)
+    safe_stmt = stmt.replace("'", "''")
+    return (
+        f"DO $$ BEGIN IF EXISTS "
+        f"(SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = '{safe_table}') "
+        f"THEN EXECUTE '{safe_stmt}'; END IF; END $$;"
+    )
+
+
 def sql_add_column(
     table: str,
     column: str,
@@ -30,18 +46,21 @@ def sql_add_column(
 ) -> str:
     null = "" if nullable else " NOT NULL"
     dflt = f" DEFAULT {default}" if default else ""
-    return f'ALTER TABLE "{table}" ADD COLUMN "{column}" {pg_type}{null}{dflt};'
+    stmt = f'ALTER TABLE "{table}" ADD COLUMN IF NOT EXISTS "{column}" {pg_type}{null}{dflt}'
+    return _if_table_exists(table, stmt)
 
 
 def sql_drop_column(table: str, column: str) -> str:
-    return f'ALTER TABLE "{table}" DROP COLUMN IF EXISTS "{column}";'
+    stmt = f'ALTER TABLE "{table}" DROP COLUMN IF EXISTS "{column}"'
+    return _if_table_exists(table, stmt)
 
 
 def sql_alter_column_type(
     table: str, column: str, new_type: str, using: str | None = None
 ) -> str:
     using_clause = f" USING {using}" if using else ""
-    return f'ALTER TABLE "{table}" ALTER COLUMN "{column}" TYPE {new_type}{using_clause};'
+    stmt = f'ALTER TABLE "{table}" ALTER COLUMN "{column}" TYPE {new_type}{using_clause}'
+    return _if_table_exists(table, stmt)
 
 
 def sql_create_table(table: str, columns: list[tuple[str, str]]) -> str:
@@ -87,27 +106,40 @@ def sql_move_data(
     source_table: str,
     target_table: str,
     column_mapping: dict[str, str],
+    on_conflict: str | None = None,
 ) -> str:
-    """Generate INSERT INTO ... SELECT for data migration."""
+    """Generate INSERT INTO ... SELECT for data migration.
+
+    Args:
+        on_conflict: Optional ON CONFLICT clause (e.g. "DO NOTHING" or
+                     "DO UPDATE SET name = EXCLUDED.name").
+    """
     src_cols = ", ".join(f'"{c}"' for c in column_mapping.keys())
     tgt_cols = ", ".join(f'"{c}"' for c in column_mapping.values())
-    return (
+    stmt = (
         f'INSERT INTO "{target_table}" ({tgt_cols}) '
-        f'SELECT {src_cols} FROM "{source_table}";'
+        f'SELECT {src_cols} FROM "{source_table}"'
     )
+    if on_conflict:
+        stmt += f" ON CONFLICT {on_conflict}"
+    return stmt + ";"
 
 
 def sql_update_xmlids(old_model: str, new_model: str) -> str:
     """Update ir_model_data references after a model rename."""
-    return f"UPDATE ir_model_data SET model = '{new_model}' WHERE model = '{old_model}';"
+    old = _escape_literal(old_model)
+    new = _escape_literal(new_model)
+    return f"UPDATE ir_model_data SET model = '{new}' WHERE model = '{old}';"
 
 
 def sql_update_ir_model(old_model: str, new_model: str) -> str:
     """Update ir_model and ir_model_fields after a model rename."""
+    old = _escape_literal(old_model)
+    new = _escape_literal(new_model)
     return (
-        f"UPDATE ir_model SET model = '{new_model}' WHERE model = '{old_model}';\n"
-        f"UPDATE ir_model_fields SET model = '{new_model}' WHERE model = '{old_model}';\n"
-        f"UPDATE ir_model_fields SET relation = '{new_model}' WHERE relation = '{old_model}';"
+        f"UPDATE ir_model SET model = '{new}' WHERE model = '{old}';\n"
+        f"UPDATE ir_model_fields SET model = '{new}' WHERE model = '{old}';\n"
+        f"UPDATE ir_model_fields SET relation = '{new}' WHERE relation = '{old}';"
     )
 
 

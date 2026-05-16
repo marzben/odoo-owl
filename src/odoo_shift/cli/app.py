@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -224,6 +225,8 @@ def migrate(
     yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt"),
     resume: str = typer.Option(None, "--resume", help="Resume from execution ID"),
     on_failure: str = typer.Option("abort", "--on-failure", help="Action on failure: abort, skip"),
+    parallel: bool = typer.Option(False, "--parallel", help="Execute independent operations in parallel (LIVE mode only)"),
+    max_workers: int = typer.Option(4, "--max-workers", help="Max parallel threads (used with --parallel)"),
 ) -> None:
     """Execute a migration plan against a database."""
     from odoo_shift.db.connection import DatabaseConnection
@@ -237,10 +240,12 @@ def migrate(
     if mode == ExecutionMode.LIVE and not yes:
         console.print(f"[bold red]WARNING: About to execute {migration_plan.total_operations} operations on {db_url}[/bold red]")
         console.print(f"  Destructive operations: {migration_plan.destructive_operations}")
+        if parallel:
+            console.print("  [yellow]Parallel mode: global rollback is NOT available[/yellow]")
         if not typer.confirm("Proceed?", default=False):
             raise typer.Abort()
 
-    console.print(f"[bold]Executing migration (mode: {mode.value})...[/bold]")
+    console.print(f"[bold]Executing migration (mode: {mode.value}{', parallel' if parallel else ''})...[/bold]")
 
     with DatabaseConnection(db_url, autocommit=True) as db:
         executor = MigrationExecutor(db, event_bus=bus)
@@ -249,6 +254,8 @@ def migrate(
             mode=mode,
             resume_execution_id=resume,
             on_failure=on_failure,
+            parallel=parallel,
+            max_workers=max_workers,
         )
 
     # Summary
@@ -348,6 +355,146 @@ def report(
 
     content = generate_report(fmt=fmt, output_path=output, analysis=diff, plan=p)
     console.print(f"[green]Report saved to {output}[/green]")
+
+
+# ──────────────────────────────────────────────
+# PIPELINE command
+# ──────────────────────────────────────────────
+
+@app.command()
+def pipeline(
+    source_db: str = typer.Option(..., "--source-db", help="Source database URL"),
+    target_db: str = typer.Option(..., "--target-db", help="Target database URL"),
+    source_version: str = typer.Option(..., "--source-version", help="Source Odoo version (e.g. 15.0)"),
+    target_version: str = typer.Option(..., "--target-version", help="Target Odoo version (e.g. 18.0)"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Execute plan in dry-run mode"),
+    output_dir: Path = typer.Option(Path("./pipeline_results"), "--output-dir", help="Output directory for artifacts"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt"),
+) -> None:
+    """Run a complete migration pipeline: snapshot -> analyze -> plan -> execute -> validate."""
+    from odoo_shift.db.connection import DatabaseConnection
+    from odoo_shift.analysis.snapshot import capture_snapshot
+    from odoo_shift.analysis.engine import AnalysisEngine
+    from odoo_shift.planning.planner import MigrationPlanner
+    from odoo_shift.execution.executor import MigrationExecutor
+    from odoo_shift.validation.engine import ValidationEngine
+    from odoo_shift.versioning.registry import VersionRegistry
+    from odoo_shift.core.models import PipelineResult
+
+    bus = _make_event_bus()
+    settings = load_settings()
+
+    src_ver = OdooVersion(source_version)
+    tgt_ver = OdooVersion(target_version)
+
+    result = PipelineResult(source_version=src_ver, target_version=tgt_ver)
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    mode = ExecutionMode.DRY_RUN if dry_run else ExecutionMode.LIVE
+
+    if mode == ExecutionMode.LIVE and not yes:
+        console.print(f"[bold red]WARNING: Pipeline will execute LIVE migration from {source_version} to {target_version}[/bold red]")
+        if not typer.confirm("Proceed?", default=False):
+            raise typer.Abort()
+
+    try:
+        # Step 1: Snapshot source
+        console.print("[bold]Step 1/5: Capturing source database snapshot...[/bold]")
+        with DatabaseConnection(source_db) as db:
+            source_snap = capture_snapshot(db, version=src_ver, event_bus=bus)
+        src_snap_path = output_dir / "snapshot_source.json"
+        src_snap_path.write_text(source_snap.model_dump_json(indent=2), encoding="utf-8")
+        result.snapshot_source_file = str(src_snap_path)
+        console.print(f"  [green]Source snapshot: {src_snap_path}[/green]")
+
+        # Step 2: Snapshot target
+        console.print("[bold]Step 2/5: Capturing target database snapshot...[/bold]")
+        with DatabaseConnection(target_db) as db:
+            target_snap = capture_snapshot(db, version=tgt_ver, event_bus=bus)
+        tgt_snap_path = output_dir / "snapshot_target.json"
+        tgt_snap_path.write_text(target_snap.model_dump_json(indent=2), encoding="utf-8")
+        result.snapshot_target_file = str(tgt_snap_path)
+        console.print(f"  [green]Target snapshot: {tgt_snap_path}[/green]")
+
+        # Step 3: Analyze (multi-hop via registry)
+        console.print("[bold]Step 3/5: Analyzing schema differences...[/bold]")
+        registry = VersionRegistry()
+        try:
+            known_model_renames = registry.get_aggregated_model_renames(src_ver, tgt_ver)
+            known_field_renames = registry.get_aggregated_field_renames(src_ver, tgt_ver)
+        except Exception as exc:
+            console.print(f"[yellow]Warning: Could not load version-specific renames: {exc}[/yellow]")
+            known_model_renames = {}
+            known_field_renames = {}
+
+        engine = AnalysisEngine(
+            settings=settings,
+            known_model_renames=known_model_renames,
+            known_field_renames=known_field_renames,
+            event_bus=bus,
+        )
+        diff = engine.analyze(source_snap, target_snap)
+        analysis_path = output_dir / "analysis.json"
+        analysis_path.write_text(diff.model_dump_json(indent=2), encoding="utf-8")
+        result.analysis_file = str(analysis_path)
+        console.print(f"  [green]Analysis: {analysis_path} ({diff.total_changes} changes)[/green]")
+
+        # Step 4: Plan + Execute
+        console.print("[bold]Step 4/5: Generating and executing migration plan...[/bold]")
+        planner = MigrationPlanner(version_registry=registry, event_bus=bus)
+        real_tables = set(source_snap.tables.keys()) if isinstance(source_snap.tables, dict) else None
+        migration_plan = planner.generate_plan(diff, source_tables=real_tables)
+        plan_path = output_dir / "plan.json"
+        plan_path.write_text(migration_plan.model_dump_json(indent=2), encoding="utf-8")
+        result.plan_file = str(plan_path)
+        console.print(f"  [green]Plan: {plan_path} ({migration_plan.total_operations} ops)[/green]")
+
+        console.print(f"  Executing migration (mode: {mode.value})...")
+        with DatabaseConnection(target_db, autocommit=True) as db:
+            executor = MigrationExecutor(db, event_bus=bus)
+            execution = executor.execute(migration_plan, mode=mode)
+        result.execution = execution
+
+        status_color = "green" if execution.status.value == "completed" else "red"
+        console.print(f"  [{status_color}]Execution: {execution.status.value}[/{status_color}]")
+        console.print(f"    Completed: {execution.operations_completed}/{execution.operations_total}")
+
+        # Step 5: Post-migration validation
+        console.print("[bold]Step 5/5: Running post-migration validation...[/bold]")
+        validator = ValidationEngine(event_bus=bus)
+        with DatabaseConnection(target_db) as db:
+            report = validator.run_post_checks(db, plan=migration_plan, pre_snapshot=source_snap)
+        result.validation = report
+        console.print(f"  {report.summary()}")
+
+        result.success = execution.status.value == "completed" and report.is_clean
+
+    except ShiftError as exc:
+        result.errors.append(str(exc))
+        console.print(f"[red]Pipeline error: {exc}[/red]")
+    except Exception as exc:
+        result.errors.append(str(exc))
+        console.print(f"[red]Unexpected error: {exc}[/red]")
+    finally:
+        result.completed_at = datetime.now(timezone.utc)
+
+    # Save pipeline result
+    result_path = output_dir / "pipeline_result.json"
+    result_path.write_text(result.model_dump_json(indent=2), encoding="utf-8")
+
+    # Final summary
+    if result.success:
+        console.print(f"\n[bold green]Pipeline completed successfully![/bold green]")
+    else:
+        console.print(f"\n[bold red]Pipeline completed with errors.[/bold red]")
+        for err in result.errors:
+            console.print(f"  [red]{err}[/red]")
+
+    console.print(f"  Results: {result_path}")
+
+    if not result.success:
+        raise typer.Exit(code=1)
 
 
 # ──────────────────────────────────────────────

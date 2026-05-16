@@ -314,6 +314,7 @@ class MigrationPlan(BaseModel):
 
     operations: list[MigrationOperation] = Field(default_factory=list)
     execution_order: list[str] = Field(default_factory=list)
+    parallel_groups: list[list[str]] = Field(default_factory=list)
 
     # Stats
     total_operations: int = 0
@@ -347,6 +348,7 @@ class OperationResult(BaseModel):
     rows_affected: int | None = None
     error: str | None = None
     sql_executed: str | None = None
+    retries: int = 0
 
 
 class MigrationExecution(BaseModel):
@@ -421,3 +423,28 @@ class ValidationReport(BaseModel):
             f"{self.warnings} warnings, {self.failures} failed, "
             f"{self.skipped} skipped"
         )
+
+
+# ──────────────────────────────────────────────
+# Pipeline models
+# ──────────────────────────────────────────────
+
+class PipelineResult(BaseModel):
+    """Result of a full multi-hop pipeline execution."""
+
+    source_version: OdooVersion
+    target_version: OdooVersion
+    started_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc)
+    )
+    completed_at: datetime | None = None
+    success: bool = False
+
+    snapshot_source_file: str = ""
+    snapshot_target_file: str = ""
+    analysis_file: str = ""
+    plan_file: str = ""
+    execution: MigrationExecution | None = None
+    validation: ValidationReport | None = None
+
+    errors: list[str] = Field(default_factory=list)

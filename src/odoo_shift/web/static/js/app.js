@@ -10,20 +10,42 @@ function formatDate(dateStr) {
 }
 
 /**
- * Show a notification toast.
+ * Show a notification toast with stacking and dismiss.
+ * @param {string} message
+ * @param {'error'|'success'|'info'} type
+ * @param {number} duration - Auto-dismiss in ms (0 = sticky)
  */
-function showToast(message, type) {
+function showToast(message, type, duration) {
+  if (duration === undefined) duration = 4000;
+  const container = document.getElementById('toast-container');
+  if (!container) return;
+
   const toast = document.createElement('div');
   toast.className = `toast toast-${type || 'info'}`;
-  toast.textContent = message;
-  toast.style.cssText = `
-    position: fixed; bottom: 20px; right: 20px; padding: 12px 24px;
-    border-radius: 8px; color: #fff; font-size: 0.9rem; z-index: 1000;
-    background: ${type === 'error' ? '#ef4444' : type === 'success' ? '#22c55e' : '#6366f1'};
-    animation: fadeIn 0.3s ease;
-  `;
-  document.body.appendChild(toast);
-  setTimeout(() => toast.remove(), 3000);
+
+  const msgSpan = document.createElement('span');
+  msgSpan.textContent = message;
+  msgSpan.style.flex = '1';
+  toast.appendChild(msgSpan);
+
+  const dismiss = document.createElement('button');
+  dismiss.className = 'toast-dismiss';
+  dismiss.innerHTML = '&times;';
+  dismiss.addEventListener('click', () => removeToast(toast));
+  toast.appendChild(dismiss);
+
+  container.appendChild(toast);
+
+  if (duration > 0) {
+    setTimeout(() => removeToast(toast), duration);
+  }
+}
+
+function removeToast(toast) {
+  toast.style.opacity = '0';
+  toast.style.transform = 'translateX(100%)';
+  toast.style.transition = 'opacity 0.2s, transform 0.2s';
+  setTimeout(() => toast.remove(), 200);
 }
 
 /**
@@ -86,4 +108,29 @@ function submitOperation(formId, endpoint) {
       showToast('Request failed: ' + err.message, 'error');
     }
   });
+}
+
+/**
+ * Set a button to loading state with spinner.
+ */
+function setButtonLoading(btn, loading, originalText) {
+  if (loading) {
+    btn.disabled = true;
+    btn.dataset.originalText = btn.textContent;
+    btn.innerHTML = '<span class="btn-spinner"></span> ' + (originalText || 'Processing...');
+    btn.classList.add('opacity-75');
+  } else {
+    btn.disabled = false;
+    btn.textContent = btn.dataset.originalText || originalText || 'Submit';
+    btn.classList.remove('opacity-75');
+  }
+}
+
+/**
+ * Escape HTML for safe display.
+ */
+function escapeHtml(str) {
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
 }

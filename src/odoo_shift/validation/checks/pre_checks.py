@@ -2,9 +2,32 @@
 
 from __future__ import annotations
 
+import logging
+
 from odoo_shift.core.enums import CheckStatus, Severity, ValidationPhase
 from odoo_shift.core.models import ValidationCheck
 from odoo_shift.db.connection import DatabaseConnection
+
+logger = logging.getLogger(__name__)
+
+
+def _safe_execute(db: DatabaseConnection, sql: str) -> list[dict] | None:
+    """Execute a query safely, recovering from errors via savepoint."""
+    conn = db.conn
+    sp_name = "check_sp"
+    try:
+        conn.execute(f"SAVEPOINT {sp_name}")
+        cur = conn.execute(sql)
+        result = cur.fetchall() if cur.description else []
+        conn.execute(f"RELEASE SAVEPOINT {sp_name}")
+        return result
+    except Exception as exc:
+        logger.debug("Check query failed (recovering): %s", exc)
+        try:
+            conn.execute(f"ROLLBACK TO SAVEPOINT {sp_name}")
+        except Exception:
+            pass
+        return None
 
 
 def check_foreign_key_integrity(db: DatabaseConnection) -> ValidationCheck:
@@ -16,7 +39,6 @@ def check_foreign_key_integrity(db: DatabaseConnection) -> ValidationCheck:
         severity=Severity.ERROR,
     )
 
-    # Get FK constraints with their actual column names
     rows = db.execute("""
         SELECT
             c.conname,
@@ -43,19 +65,18 @@ def check_foreign_key_integrity(db: DatabaseConnection) -> ValidationCheck:
         column = row["column_name"]
         foreign_table = row["foreign_table"]
         foreign_column = row["foreign_column"]
-        try:
-            result = db.execute(f"""
-                SELECT COUNT(*) AS cnt
-                FROM "{table}" src
-                LEFT JOIN "{foreign_table}" tgt ON src."{column}" = tgt."{foreign_column}"
-                WHERE src."{column}" IS NOT NULL AND tgt."{foreign_column}" IS NULL
-            """)
-            cnt = result[0]["cnt"] if result else 0
-            if cnt > 0:
-                orphan_count += cnt
-                details.append(f"{table}.{column} -> {foreign_table}.{foreign_column}: {cnt} orphans")
-        except Exception:
-            pass  # Skip if table/column issues
+        result = _safe_execute(db, f"""
+            SELECT COUNT(*) AS cnt
+            FROM "{table}" src
+            LEFT JOIN "{foreign_table}" tgt ON src."{column}" = tgt."{foreign_column}"
+            WHERE src."{column}" IS NOT NULL AND tgt."{foreign_column}" IS NULL
+        """)
+        if result is None:
+            continue
+        cnt = result[0]["cnt"] if result else 0
+        if cnt > 0:
+            orphan_count += cnt
+            details.append(f"{table}.{column} -> {foreign_table}.{foreign_column}: {cnt} orphans")
 
     if orphan_count > 0:
         check.status = CheckStatus.FAILED
@@ -121,15 +142,14 @@ def check_null_required_fields(db: DatabaseConnection) -> ValidationCheck:
     for row in rows[:100]:
         table = row["model"].replace(".", "_")
         field = row["field_name"]
-        try:
-            result = db.execute(f"""
-                SELECT COUNT(*) AS cnt FROM "{table}"
-                WHERE "{field}" IS NULL
-            """)
-            if result and result[0]["cnt"] > 0:
-                issues.append(f"{row['model']}.{field}: {result[0]['cnt']} NULL values")
-        except Exception:
-            pass  # Table or column might not exist
+        result = _safe_execute(db, f"""
+            SELECT COUNT(*) AS cnt FROM "{table}"
+            WHERE "{field}" IS NULL
+        """)
+        if result is None:
+            continue
+        if result and result[0]["cnt"] > 0:
+            issues.append(f"{row['model']}.{field}: {result[0]['cnt']} NULL values")
 
     if issues:
         check.status = CheckStatus.WARNING

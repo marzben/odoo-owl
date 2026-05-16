@@ -9,8 +9,10 @@ Execution modes:
 from __future__ import annotations
 
 import logging
+import random
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 
 import psycopg
@@ -29,6 +31,13 @@ from odoo_shift.db.connection import DatabaseConnection
 from .checkpoint import CheckpointManager
 from .progress import ProgressReporter
 from .transaction import TransactionManager
+
+# PostgreSQL error codes for transient failures that are safe to retry
+_TRANSIENT_PG_CODES = frozenset({
+    "40P01",  # deadlock_detected
+    "40001",  # serialization_failure
+    "55P03",  # lock_not_available
+})
 
 logger = logging.getLogger(__name__)
 
@@ -50,12 +59,16 @@ class MigrationExecutor:
         event_bus: EventBus | None = None,
         checkpoint_path: str = ".owl_checkpoints.db",
         enable_checkpoints: bool = True,
+        max_retries: int = 5,
+        retry_base_delay_ms: int = 100,
     ) -> None:
         self.db = db
         self.bus = event_bus or EventBus()
         self.progress = ProgressReporter(self.bus)
         self.checkpoint_path = checkpoint_path
         self.enable_checkpoints = enable_checkpoints
+        self.max_retries = max_retries
+        self.retry_base_delay_ms = retry_base_delay_ms
 
     def execute(
         self,
@@ -63,6 +76,8 @@ class MigrationExecutor:
         mode: ExecutionMode = ExecutionMode.DRY_RUN,
         resume_execution_id: str | None = None,
         on_failure: str = "abort",  # "abort" | "skip" | "ask"
+        parallel: bool = False,
+        max_workers: int = 4,
     ) -> MigrationExecution:
         """Execute a migration plan.
 
@@ -71,6 +86,9 @@ class MigrationExecutor:
             mode: Execution mode (LIVE, DRY_RUN, EXPLAIN).
             resume_execution_id: If set, resume from this execution's checkpoints.
             on_failure: What to do on operation failure.
+            parallel: If True and mode is LIVE, execute independent operations
+                      concurrently using separate connections per thread.
+            max_workers: Maximum number of parallel threads (default 4).
 
         Returns:
             MigrationExecution record with results.
@@ -101,6 +119,19 @@ class MigrationExecutor:
             if resume_execution_id:
                 skip_ops = checkpoint.get_completed_operations(resume_execution_id)
                 logger.info("Resuming: skipping %d already-completed operations", len(skip_ops))
+
+        # Parallel mode: only safe in LIVE mode with parallel_groups available
+        use_parallel = (
+            parallel
+            and mode == ExecutionMode.LIVE
+            and len(plan.parallel_groups) > 0
+        )
+
+        if use_parallel:
+            return self._execute_parallel(
+                execution, plan, op_map, skip_ops, checkpoint,
+                on_failure, max_workers,
+            )
 
         conn = self.db.connect()
         txn = TransactionManager(conn)
@@ -144,11 +175,18 @@ class MigrationExecutor:
                     execution.operations_completed += 1
                 elif result.status == OperationStatus.FAILED:
                     execution.operations_failed += 1
+                    execution.error = result.error
                     if on_failure == "abort":
-                        logger.error("Operation %s failed, aborting migration", op_id)
+                        logger.error(
+                            "Operation %s failed, aborting migration.\n  SQL: %s\n  Error: %s",
+                            op_id, (result.sql_executed or "")[:500], result.error,
+                        )
                         break
                     elif on_failure == "skip":
-                        logger.warning("Operation %s failed, skipping", op_id)
+                        logger.warning(
+                            "Operation %s failed, skipping.\n  SQL: %s\n  Error: %s",
+                            op_id, (result.sql_executed or "")[:500], result.error,
+                        )
                         execution.operations_skipped += 1
                 elif result.status == OperationStatus.SKIPPED:
                     execution.operations_skipped += 1
@@ -191,9 +229,178 @@ class MigrationExecutor:
                     execution.id, execution.status.value, execution.error
                 )
                 checkpoint.close()
+            # Close the DB connection to avoid connection leaks
+            self.db.close()
 
         self.progress.report_complete(execution)
         return execution
+
+    # ── Parallel execution ───────────────────────────────
+
+    def _execute_parallel(
+        self,
+        execution: MigrationExecution,
+        plan: MigrationPlan,
+        op_map: dict[str, MigrationOperation],
+        skip_ops: set[str],
+        checkpoint: CheckpointManager | None,
+        on_failure: str,
+        max_workers: int,
+    ) -> MigrationExecution:
+        """Execute the plan using parallel groups.
+
+        Each group of independent operations runs concurrently with separate
+        connections and individual transactions.  Groups are processed
+        sequentially (group N+1 starts only after group N finishes).
+
+        VACUUM operations are collected and executed post-migration.
+        This mode does NOT support global rollback — it uses a best-effort
+        approach with checkpoint-based recovery.
+        """
+        post_commit_ops: list[MigrationOperation] = []
+        abort = False
+
+        try:
+            for group_idx, group in enumerate(plan.parallel_groups):
+                if abort:
+                    break
+
+                # Filter ops that are actually in this group
+                group_ops: list[MigrationOperation] = []
+                for op_id in group:
+                    op = op_map.get(op_id)
+                    if op is None:
+                        continue
+                    if op_id in skip_ops:
+                        execution.operations_completed += 1
+                        execution.results.append(OperationResult(
+                            operation_id=op_id, status=OperationStatus.SKIPPED,
+                        ))
+                        continue
+                    if op.type == OperationType.VACUUM:
+                        post_commit_ops.append(op)
+                        execution.results.append(OperationResult(
+                            operation_id=op_id, status=OperationStatus.SKIPPED,
+                            sql_executed=op.sql,
+                        ))
+                        execution.operations_skipped += 1
+                        continue
+                    group_ops.append(op)
+
+                if not group_ops:
+                    continue
+
+                # Single-op group: run sequentially on the main connection
+                if len(group_ops) == 1:
+                    op = group_ops[0]
+                    conn = self.db.connect()
+                    txn = TransactionManager(conn)
+                    txn.begin()
+                    result = self._execute_operation(conn, txn, op, checkpoint, execution.id)
+                    if result.status == OperationStatus.SUCCESS:
+                        txn.commit()
+                    else:
+                        try:
+                            txn.rollback()
+                        except RollbackError:
+                            pass
+                    execution.results.append(result)
+                    if result.status == OperationStatus.SUCCESS:
+                        execution.operations_completed += 1
+                    elif result.status == OperationStatus.FAILED:
+                        execution.operations_failed += 1
+                        execution.error = result.error
+                        if on_failure == "abort":
+                            abort = True
+                    self.progress.report_progress(execution)
+                    continue
+
+                # Multi-op group: run concurrently with separate connections
+                logger.info(
+                    "Executing parallel group %d/%d (%d ops)",
+                    group_idx + 1, len(plan.parallel_groups), len(group_ops),
+                )
+
+                def _run_op(operation: MigrationOperation) -> OperationResult:
+                    thread_db = DatabaseConnection(self.db.dsn, autocommit=True)
+                    thread_conn = thread_db.connect()
+                    thread_txn = TransactionManager(thread_conn)
+                    thread_txn.begin()
+                    try:
+                        res = self._execute_operation(
+                            thread_conn, thread_txn, operation, checkpoint, execution.id,
+                        )
+                        if res.status == OperationStatus.SUCCESS:
+                            thread_txn.commit()
+                        else:
+                            try:
+                                thread_txn.rollback()
+                            except RollbackError:
+                                pass
+                        return res
+                    except Exception as exc:
+                        try:
+                            thread_txn.rollback()
+                        except RollbackError:
+                            pass
+                        return OperationResult(
+                            operation_id=operation.id,
+                            status=OperationStatus.FAILED,
+                            error=str(exc),
+                            sql_executed=operation.sql,
+                        )
+                    finally:
+                        thread_db.close()
+
+                with ThreadPoolExecutor(max_workers=min(max_workers, len(group_ops))) as pool:
+                    futures = {pool.submit(_run_op, op): op for op in group_ops}
+                    for future in as_completed(futures):
+                        result = future.result()
+                        execution.results.append(result)
+                        if result.status == OperationStatus.SUCCESS:
+                            execution.operations_completed += 1
+                        elif result.status == OperationStatus.FAILED:
+                            execution.operations_failed += 1
+                            execution.error = result.error
+                            if on_failure == "abort":
+                                abort = True
+                        self.progress.report_progress(execution)
+
+            # Post-commit VACUUMs
+            if not abort:
+                conn = self.db.connect()
+                for vac_op in post_commit_ops:
+                    try:
+                        conn.execute(vac_op.sql)
+                        logger.info("Post-commit VACUUM: %s", vac_op.description)
+                    except Exception as exc:
+                        logger.warning("VACUUM failed (non-critical): %s", exc)
+
+            execution.status = ExecutionStatus.FAILED if abort else ExecutionStatus.COMPLETED
+
+        except Exception as exc:
+            logger.exception("Parallel migration execution failed")
+            execution.status = ExecutionStatus.FAILED
+            execution.error = str(exc)
+        finally:
+            execution.completed_at = datetime.now(timezone.utc)
+            if checkpoint:
+                checkpoint.record_execution_end(
+                    execution.id, execution.status.value, execution.error,
+                )
+                checkpoint.close()
+            self.db.close()
+
+        self.progress.report_complete(execution)
+        return execution
+
+    @staticmethod
+    def _is_transient_error(exc: Exception) -> bool:
+        """Check if a psycopg exception is a transient PostgreSQL error safe to retry."""
+        if isinstance(exc, psycopg.errors.Error):
+            code = exc.sqlstate or ""
+            return code in _TRANSIENT_PG_CODES
+        return False
 
     def _execute_operation(
         self,
@@ -203,7 +410,7 @@ class MigrationExecutor:
         checkpoint: CheckpointManager | None,
         execution_id: str,
     ) -> OperationResult:
-        """Execute a single operation within a savepoint."""
+        """Execute a single operation within a savepoint, with retry on transient errors."""
         self.progress.report_operation_start(op.id, op.description)
         sp_name = f"op_{op.id.replace('-', '_')}"
         start_time = time.monotonic()
@@ -215,39 +422,60 @@ class MigrationExecutor:
             sql_executed=op.sql,
         )
 
-        try:
-            txn.savepoint(sp_name)
-            cur = conn.execute(op.sql)
-            result.rows_affected = cur.rowcount if cur.rowcount >= 0 else None
-            txn.release_savepoint(sp_name)
-
-            result.status = OperationStatus.SUCCESS
-            result.completed_at = datetime.now(timezone.utc)
-            result.duration_ms = (time.monotonic() - start_time) * 1000
-
-            if checkpoint:
-                checkpoint.record_operation(execution_id, op.id, OperationStatus.SUCCESS)
-
-            self.progress.report_operation_complete(result)
-
-        except Exception as exc:
-            result.status = OperationStatus.FAILED
-            result.error = str(exc)
-            result.completed_at = datetime.now(timezone.utc)
-            result.duration_ms = (time.monotonic() - start_time) * 1000
-
+        last_exc: Exception | None = None
+        for attempt in range(self.max_retries + 1):
             try:
-                txn.rollback_to_savepoint(sp_name)
-            except RollbackError:
-                logger.exception("Failed to rollback savepoint %s", sp_name)
+                txn.savepoint(sp_name)
+                cur = conn.execute(op.sql)
+                result.rows_affected = cur.rowcount if cur.rowcount >= 0 else None
+                txn.release_savepoint(sp_name)
 
-            if checkpoint:
-                checkpoint.record_operation(
-                    execution_id, op.id, OperationStatus.FAILED, str(exc)
-                )
+                result.status = OperationStatus.SUCCESS
+                result.retries = attempt
+                result.completed_at = datetime.now(timezone.utc)
+                result.duration_ms = (time.monotonic() - start_time) * 1000
 
-            self.progress.report_operation_failed(result)
+                if checkpoint:
+                    checkpoint.record_operation(execution_id, op.id, OperationStatus.SUCCESS)
 
+                self.progress.report_operation_complete(result)
+                return result
+
+            except Exception as exc:
+                last_exc = exc
+                try:
+                    txn.rollback_to_savepoint(sp_name)
+                except RollbackError:
+                    logger.exception("Failed to rollback savepoint %s", sp_name)
+
+                if attempt < self.max_retries and self._is_transient_error(exc):
+                    delay_ms = self.retry_base_delay_ms * (2 ** attempt)
+                    jitter_ms = random.uniform(-50, 50)
+                    sleep_s = max(0, (delay_ms + jitter_ms) / 1000)
+                    logger.warning(
+                        "Transient error on %s (attempt %d/%d, code %s), retrying in %.0fms",
+                        op.id, attempt + 1, self.max_retries,
+                        getattr(exc, "sqlstate", "?"), delay_ms + jitter_ms,
+                    )
+                    time.sleep(sleep_s)
+                    continue
+
+                # Non-transient error or retries exhausted
+                break
+
+        # All attempts failed
+        result.status = OperationStatus.FAILED
+        result.retries = min(attempt, self.max_retries)
+        result.error = str(last_exc)
+        result.completed_at = datetime.now(timezone.utc)
+        result.duration_ms = (time.monotonic() - start_time) * 1000
+
+        if checkpoint:
+            checkpoint.record_operation(
+                execution_id, op.id, OperationStatus.FAILED, str(last_exc)
+            )
+
+        self.progress.report_operation_failed(result)
         return result
 
     def _execute_explain(

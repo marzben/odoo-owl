@@ -1,45 +1,616 @@
 {% extends "base.html" %}
 {% block title %}Analysis {{ analysis_id }}{% endblock %}
+{% block head %}
+<style>
+  .tab-btn { transition: all 0.15s ease; }
+  .tab-btn.active { color: #4f46e5; border-bottom-color: #4f46e5; font-weight: 600; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; animation: fadeIn 0.25s ease; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .bar-fill { transition: width 0.4s ease; }
+  .search-input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%239ca3af'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: 0.75rem center; background-size: 1rem; padding-left: 2.25rem; }
+  .json-viewer { font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace; font-size: 0.8rem; line-height: 1.5; }
+  .json-key { color: #7c3aed; }
+  .json-string { color: #059669; }
+  .json-number { color: #2563eb; }
+  .json-bool { color: #d97706; }
+  .json-null { color: #9ca3af; }
+  .pg-btn { min-width: 2rem; }
+  .pg-btn.active { background-color: #4f46e5; color: #fff; }
+  .sort-arrow { opacity: 0.3; margin-left: 2px; }
+  .sort-arrow.active { opacity: 1; }
+</style>
+{% endblock %}
 {% block content %}
 <div class="mb-6">
   <a href="/analyses" class="text-sm text-indigo-600 hover:text-indigo-800">&larr; Back to Analyses</a>
-  <h1 class="text-2xl font-bold text-gray-900 mt-2">Analysis: {{ analysis_id }}</h1>
+  <h1 id="page-title" class="text-2xl font-bold text-gray-900 mt-2">Analysis: {{ analysis_id }}</h1>
 </div>
-<div id="analysis-content" class="mb-6"><p class="text-gray-400">Loading...</p></div>
 
-<h2 class="text-lg font-semibold text-gray-900 mb-3">Model Changes</h2>
-<div id="model-changes" class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mb-6"></div>
+<!-- Loading state -->
+<div id="loading" class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+  <p class="text-gray-400">Loading analysis data...</p>
+</div>
 
-<h2 class="text-lg font-semibold text-gray-900 mb-3">Field Changes</h2>
-<div id="field-changes" class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden"></div>
+<!-- Error state -->
+<div id="error" class="hidden bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+  <p class="text-red-500 font-semibold">Failed to load analysis</p>
+  <p id="error-detail" class="text-sm text-red-400 mt-1"></p>
+</div>
+
+<!-- Main content -->
+<div id="main-content" class="hidden">
+
+  <!-- Tab navigation -->
+  <div class="border-b border-gray-200 mb-6">
+    <nav class="flex space-x-6 -mb-px" id="tab-nav">
+      <button class="tab-btn active pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="overview">Overview</button>
+      <button class="tab-btn pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="models">Model Changes</button>
+      <button class="tab-btn pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="fields">Field Changes</button>
+      <button class="tab-btn pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="tables">Table Changes</button>
+      <button class="tab-btn pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="json">JSON</button>
+    </nav>
+  </div>
+
+  <!-- Tab: Overview -->
+  <div id="tab-overview" class="tab-panel active">
+    <!-- Version banner -->
+    <div class="flex flex-wrap items-center gap-3 mb-6">
+      <div class="bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500">Source:</span> <strong id="ov-source">-</strong></div>
+      <span class="text-gray-400 text-lg">&rarr;</span>
+      <div class="bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500">Target:</span> <strong id="ov-target">-</strong></div>
+      <div class="bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500">Timestamp:</span> <strong id="ov-timestamp">-</strong></div>
+    </div>
+
+    <!-- Main counts -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+      <div class="bg-indigo-50 rounded-lg p-4"><p class="text-xs text-indigo-600 uppercase font-semibold">Total Changes</p><p id="ov-total" class="text-2xl font-bold text-indigo-700 mt-1">-</p></div>
+      <div class="bg-sky-50 rounded-lg p-4"><p class="text-xs text-sky-600 uppercase font-semibold">Model Changes</p><p id="ov-models" class="text-2xl font-bold text-sky-700 mt-1">-</p></div>
+      <div class="bg-amber-50 rounded-lg p-4"><p class="text-xs text-amber-600 uppercase font-semibold">Field Changes</p><p id="ov-fields" class="text-2xl font-bold text-amber-700 mt-1">-</p></div>
+      <div class="bg-violet-50 rounded-lg p-4"><p class="text-xs text-violet-600 uppercase font-semibold">Table Changes</p><p id="ov-tables" class="text-2xl font-bold text-violet-700 mt-1">-</p></div>
+    </div>
+
+    <!-- Detailed stats -->
+    <div class="grid grid-cols-3 sm:grid-cols-7 gap-3 mb-6">
+      <div class="bg-emerald-50 rounded-lg p-3 text-center"><p class="text-xs text-emerald-600 uppercase font-semibold">Models Added</p><p id="ov-m-added" class="text-xl font-bold text-emerald-700 mt-1">-</p></div>
+      <div class="bg-red-50 rounded-lg p-3 text-center"><p class="text-xs text-red-600 uppercase font-semibold">Models Removed</p><p id="ov-m-removed" class="text-xl font-bold text-red-700 mt-1">-</p></div>
+      <div class="bg-indigo-50 rounded-lg p-3 text-center"><p class="text-xs text-indigo-600 uppercase font-semibold">Models Renamed</p><p id="ov-m-renamed" class="text-xl font-bold text-indigo-700 mt-1">-</p></div>
+      <div class="bg-emerald-50 rounded-lg p-3 text-center"><p class="text-xs text-emerald-600 uppercase font-semibold">Fields Added</p><p id="ov-f-added" class="text-xl font-bold text-emerald-700 mt-1">-</p></div>
+      <div class="bg-red-50 rounded-lg p-3 text-center"><p class="text-xs text-red-600 uppercase font-semibold">Fields Removed</p><p id="ov-f-removed" class="text-xl font-bold text-red-700 mt-1">-</p></div>
+      <div class="bg-indigo-50 rounded-lg p-3 text-center"><p class="text-xs text-indigo-600 uppercase font-semibold">Fields Renamed</p><p id="ov-f-renamed" class="text-xl font-bold text-indigo-700 mt-1">-</p></div>
+      <div class="bg-amber-50 rounded-lg p-3 text-center"><p class="text-xs text-amber-600 uppercase font-semibold">Fields Type Changed</p><p id="ov-f-type" class="text-xl font-bold text-amber-700 mt-1">-</p></div>
+    </div>
+
+    <!-- Bar charts -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+        <h3 class="text-sm font-semibold text-gray-700 mb-3">Models by change type</h3>
+        <div id="chart-models-ct"></div>
+      </div>
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+        <h3 class="text-sm font-semibold text-gray-700 mb-3">Fields by change type</h3>
+        <div id="chart-fields-ct"></div>
+      </div>
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+        <h3 class="text-sm font-semibold text-gray-700 mb-3">Tables by change type</h3>
+        <div id="chart-tables-ct"></div>
+      </div>
+      <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+        <h3 class="text-sm font-semibold text-gray-700 mb-3">Fields by severity</h3>
+        <div id="chart-fields-sev"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab: Model Changes -->
+  <div id="tab-models" class="tab-panel">
+    <div class="flex flex-wrap items-center gap-3 mb-4">
+      <div id="models-badges" class="flex flex-wrap gap-2"></div>
+      <div class="ml-auto">
+        <input id="models-search" type="text" placeholder="Search models..." class="search-input rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:border-indigo-500 w-64">
+      </div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200">
+          <thead class="bg-gray-50"><tr>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="model">Model <span class="sort-arrow">&udarr;</span></th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="change_type">Change <span class="sort-arrow">&udarr;</span></th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="severity">Severity <span class="sort-arrow">&udarr;</span></th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Confidence</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Rename</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Details</th>
+          </tr></thead>
+          <tbody id="models-body" class="divide-y divide-gray-100"></tbody>
+        </table>
+      </div>
+    </div>
+    <div id="models-pager" class="mt-2"></div>
+  </div>
+
+  <!-- Tab: Field Changes -->
+  <div id="tab-fields" class="tab-panel">
+    <div class="flex flex-wrap items-center gap-3 mb-4">
+      <div id="fields-badges" class="flex flex-wrap gap-2"></div>
+      <div class="ml-auto">
+        <input id="fields-search" type="text" placeholder="Search model or field..." class="search-input rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:border-indigo-500 w-64">
+      </div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200">
+          <thead class="bg-gray-50"><tr>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="model">Model <span class="sort-arrow">&udarr;</span></th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="field_name">Field <span class="sort-arrow">&udarr;</span></th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="change_type">Change <span class="sort-arrow">&udarr;</span></th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="severity">Severity <span class="sort-arrow">&udarr;</span></th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type Change</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Rename</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Details</th>
+          </tr></thead>
+          <tbody id="fields-body" class="divide-y divide-gray-100"></tbody>
+        </table>
+      </div>
+    </div>
+    <div id="fields-pager" class="mt-2"></div>
+  </div>
+
+  <!-- Tab: Table Changes -->
+  <div id="tab-tables" class="tab-panel">
+    <div class="flex flex-wrap items-center gap-3 mb-4">
+      <div id="tables-badges" class="flex flex-wrap gap-2"></div>
+      <div class="ml-auto">
+        <input id="tables-search" type="text" placeholder="Search tables..." class="search-input rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:border-indigo-500 w-64">
+      </div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200">
+          <thead class="bg-gray-50"><tr>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="table_name">Table <span class="sort-arrow">&udarr;</span></th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="change_type">Change <span class="sort-arrow">&udarr;</span></th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="severity">Severity <span class="sort-arrow">&udarr;</span></th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Rename</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Column Changes</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Details</th>
+          </tr></thead>
+          <tbody id="tables-body" class="divide-y divide-gray-100"></tbody>
+        </table>
+      </div>
+    </div>
+    <div id="tables-pager" class="mt-2"></div>
+  </div>
+
+  <!-- Tab: JSON -->
+  <div id="tab-json" class="tab-panel">
+    <div class="flex items-center gap-3 mb-4">
+      <a id="json-download" href="/api/analysis/{{ analysis_id }}/raw" download="{{ analysis_id }}.json" class="inline-flex items-center px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition shadow-sm">Download JSON</a>
+      <button id="json-load-btn" onclick="loadRawJson()" class="inline-flex items-center px-4 py-2 bg-white text-gray-700 text-sm font-medium rounded-lg border border-gray-300 hover:bg-gray-50 transition shadow-sm">Load preview</button>
+      <span id="json-size" class="text-xs text-gray-400"></span>
+    </div>
+    <div id="json-placeholder" class="bg-slate-900 rounded-xl border border-slate-700 p-6 text-slate-400 text-sm">
+      Click "Load preview" to display the JSON. Only the first 2 000 lines are shown; use "Download JSON" for the full file.
+    </div>
+    <div id="json-container" class="hidden bg-slate-900 rounded-xl border border-slate-700 overflow-hidden">
+      <div id="json-truncated-banner" class="hidden px-4 py-2 bg-amber-900/50 border-b border-amber-700 text-amber-300 text-xs">
+        Preview truncated. Use "Download JSON" for the complete file.
+      </div>
+      <div class="max-h-[600px] overflow-auto p-4">
+        <pre id="json-content" class="json-viewer text-slate-200 whitespace-pre-wrap break-words"></pre>
+      </div>
+    </div>
+  </div>
+
+</div>
 {% endblock %}
+
 {% block scripts %}
 <script>
-const id = '{{ analysis_id }}';
-const badgeClass = { added: 'bg-emerald-100 text-emerald-800', removed: 'bg-red-100 text-red-800', renamed: 'bg-indigo-100 text-indigo-800', modified: 'bg-amber-100 text-amber-800', type_changed: 'bg-amber-100 text-amber-800' };
-function badge(type) { return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${badgeClass[type] || 'bg-gray-100 text-gray-800'}">${type}</span>`; }
+const ANALYSIS_ID = '{{ analysis_id }}';
+const PAGE_SIZE = 50;
+const JSON_MAX_LINES = 2000;
+let DATA = null;
 
-async function load() {
-  const resp = await fetch(`/api/analysis/${id}`);
-  if (!resp.ok) { document.getElementById('analysis-content').innerHTML = '<p class="text-red-500">Not found</p>'; return; }
-  const data = await resp.json();
-  document.getElementById('analysis-content').innerHTML = `
-    <div class="flex flex-wrap gap-3">
-      <div class="bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500">Source:</span> <strong>${data.source_version}</strong></div>
-      <div class="bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500">Target:</span> <strong>${data.target_version}</strong></div>
-      <div class="bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500">Total changes:</span> <strong>${data.total_changes}</strong></div>
-    </div>`;
+// Sort state per tab
+let modelsSortKey = 'model', modelsSortAsc = true;
+let fieldsSortKey = 'model', fieldsSortAsc = true;
+let tablesSortKey = 'table_name', tablesSortAsc = true;
 
-  const models = await (await fetch(`/api/analysis/${id}/models`)).json();
-  document.getElementById('model-changes').innerHTML = models.length === 0 ? '<div class="p-6 text-center text-gray-400">No model changes</div>' :
-    `<table class="min-w-full divide-y divide-gray-200"><thead class="bg-gray-50"><tr><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Model</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Change</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Details</th></tr></thead>
-    <tbody class="divide-y divide-gray-100">${models.map(m => `<tr class="hover:bg-gray-50"><td class="px-6 py-3 text-sm font-medium text-gray-900">${m.model}</td><td class="px-6 py-3 text-sm">${badge(m.change_type)}</td><td class="px-6 py-3 text-sm text-gray-500">${m.details || ''}</td></tr>`).join('')}</tbody></table>`;
+// ── Badge helpers ──
+const changeTypeBadge = {
+  added: 'bg-emerald-100 text-emerald-800',
+  removed: 'bg-red-100 text-red-800',
+  renamed: 'bg-indigo-100 text-indigo-800',
+  modified: 'bg-amber-100 text-amber-800',
+  type_changed: 'bg-orange-100 text-orange-800',
+};
+const severityBadge = {
+  info: 'bg-sky-100 text-sky-800',
+  warning: 'bg-amber-100 text-amber-800',
+  error: 'bg-red-100 text-red-800',
+};
+const confidenceBadge = {
+  exact: 'bg-emerald-100 text-emerald-800',
+  high: 'bg-sky-100 text-sky-800',
+  medium: 'bg-amber-100 text-amber-800',
+  low: 'bg-red-100 text-red-800',
+};
+const barColors = {
+  added: '#10b981', removed: '#ef4444', renamed: '#6366f1',
+  modified: '#f59e0b', type_changed: '#f97316',
+  info: '#0ea5e9', warning: '#f59e0b', error: '#ef4444',
+};
 
-  const fields = await (await fetch(`/api/analysis/${id}/fields`)).json();
-  document.getElementById('field-changes').innerHTML = fields.length === 0 ? '<div class="p-6 text-center text-gray-400">No field changes</div>' :
-    `<table class="min-w-full divide-y divide-gray-200"><thead class="bg-gray-50"><tr><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Model</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Field</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Change</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Details</th></tr></thead>
-    <tbody class="divide-y divide-gray-100">${fields.slice(0, 200).map(f => `<tr class="hover:bg-gray-50"><td class="px-6 py-3 text-sm text-gray-900">${f.model}</td><td class="px-6 py-3 text-sm font-medium text-gray-700">${f.field_name}</td><td class="px-6 py-3 text-sm">${badge(f.change_type)}</td><td class="px-6 py-3 text-sm text-gray-500">${f.details || ''}</td></tr>`).join('')}</tbody></table>`;
+function badge(type, map) {
+  const cls = (map || changeTypeBadge)[type] || 'bg-gray-100 text-gray-800';
+  return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${cls}">${esc(type)}</span>`;
 }
+
+// ── Pagination helper (same as snapshot) ──
+function paginate(items, page) {
+  const total = items.length;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const p = Math.max(1, Math.min(page, totalPages));
+  const start = (p - 1) * PAGE_SIZE;
+  return { rows: items.slice(start, start + PAGE_SIZE), page: p, totalPages, total };
+}
+
+function renderPager(containerId, page, totalPages, total, onPage) {
+  const el = document.getElementById(containerId);
+  if (totalPages <= 1) { el.innerHTML = ''; return; }
+  const from = (page - 1) * PAGE_SIZE + 1;
+  const to = Math.min(page * PAGE_SIZE, total);
+  let html = `<div class="flex items-center justify-between text-xs text-gray-500 mt-2">`;
+  html += `<span>${from}-${to} of ${total}</span><div class="flex items-center gap-1">`;
+  html += `<button class="pg-btn px-2 py-1 rounded border border-gray-200 hover:bg-gray-100 transition ${page <= 1 ? 'opacity-40 cursor-default' : ''}" data-p="${page-1}" ${page <= 1 ? 'disabled' : ''}>&laquo;</button>`;
+  const range = [];
+  range.push(1);
+  let lo = Math.max(2, page - 2), hi = Math.min(totalPages - 1, page + 2);
+  if (lo > 2) range.push(-1);
+  for (let i = lo; i <= hi; i++) range.push(i);
+  if (hi < totalPages - 1) range.push(-1);
+  if (totalPages > 1) range.push(totalPages);
+  for (const n of range) {
+    if (n === -1) { html += `<span class="px-1">&hellip;</span>`; continue; }
+    html += `<button class="pg-btn px-2 py-1 rounded border border-gray-200 hover:bg-gray-100 transition ${n === page ? 'active' : ''}" data-p="${n}">${n}</button>`;
+  }
+  html += `<button class="pg-btn px-2 py-1 rounded border border-gray-200 hover:bg-gray-100 transition ${page >= totalPages ? 'opacity-40 cursor-default' : ''}" data-p="${page+1}" ${page >= totalPages ? 'disabled' : ''}>&raquo;</button>`;
+  html += `</div></div>`;
+  el.innerHTML = html;
+  el.querySelectorAll('button[data-p]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const p = parseInt(btn.dataset.p);
+      if (p >= 1 && p <= totalPages) onPage(p);
+    });
+  });
+}
+
+// ── Tab navigation ──
+document.getElementById('tab-nav').addEventListener('click', (e) => {
+  const btn = e.target.closest('.tab-btn');
+  if (!btn) return;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+});
+
+// ── Load data ──
+async function load() {
+  let resp;
+  try {
+    resp = await fetch(`/api/analysis/${ANALYSIS_ID}/full`);
+  } catch (err) {
+    return showError('Network error: ' + err.message);
+  }
+  if (!resp.ok) {
+    let detail = `HTTP ${resp.status}`;
+    try { const body = await resp.json(); detail = body.detail || detail; } catch {}
+    return showError(detail);
+  }
+  try {
+    DATA = await resp.json();
+  } catch (err) {
+    return showError('Invalid JSON response: ' + err.message);
+  }
+  try {
+    document.getElementById('loading').classList.add('hidden');
+    document.getElementById('main-content').classList.remove('hidden');
+    renderAll();
+  } catch (err) {
+    console.error('Render error', err);
+    showError('Render error: ' + err.message);
+  }
+}
+
+function showError(msg) {
+  document.getElementById('loading').classList.add('hidden');
+  document.getElementById('error').classList.remove('hidden');
+  document.getElementById('error-detail').textContent = msg;
+}
+
+// ── Render all ──
+function renderAll() {
+  const d = DATA;
+  // Overview
+  document.getElementById('ov-source').textContent = d.source_version;
+  document.getElementById('ov-target').textContent = d.target_version;
+  document.getElementById('ov-timestamp').textContent = d.timestamp ? formatDate(d.timestamp) : '-';
+  document.getElementById('ov-total').textContent = d.total_changes;
+  document.getElementById('ov-models').textContent = d.model_changes_count;
+  document.getElementById('ov-fields').textContent = d.field_changes_count;
+  document.getElementById('ov-tables').textContent = d.table_changes_count;
+
+  // Detailed stats
+  document.getElementById('ov-m-added').textContent = d.models_added || models_by_ct('added');
+  document.getElementById('ov-m-removed').textContent = d.models_removed || models_by_ct('removed');
+  document.getElementById('ov-m-renamed').textContent = d.models_renamed || models_by_ct('renamed');
+  document.getElementById('ov-f-added').textContent = d.fields_added || fields_by_ct('added');
+  document.getElementById('ov-f-removed').textContent = d.fields_removed || fields_by_ct('removed');
+  document.getElementById('ov-f-renamed').textContent = d.fields_renamed || fields_by_ct('renamed');
+  document.getElementById('ov-f-type').textContent = d.fields_type_changed || fields_by_ct('type_changed');
+
+  // Bar charts
+  renderColoredBarChart('chart-models-ct', d.models_by_change_type);
+  renderColoredBarChart('chart-fields-ct', d.fields_by_change_type);
+  renderColoredBarChart('chart-tables-ct', d.tables_by_change_type);
+  renderColoredBarChart('chart-fields-sev', d.fields_by_severity);
+
+  // Tab data
+  renderModels(1);
+  renderFields(1);
+  renderTables(1);
+}
+
+function models_by_ct(t) { return (DATA.models_by_change_type || {})[t] || 0; }
+function fields_by_ct(t) { return (DATA.fields_by_change_type || {})[t] || 0; }
+
+// ── Bar chart with per-key colors ──
+function renderColoredBarChart(containerId, data) {
+  const el = document.getElementById(containerId);
+  if (!data || Object.keys(data).length === 0) { el.innerHTML = '<p class="text-xs text-gray-400">No data</p>'; return; }
+  const max = Math.max(...Object.values(data));
+  el.innerHTML = Object.entries(data).map(([k, v]) => {
+    const color = barColors[k] || '#6b7280';
+    return `
+    <div class="flex items-center gap-2 mb-1.5">
+      <span class="text-xs text-gray-600 w-28 text-right font-mono">${esc(k)}</span>
+      <div class="flex-1 bg-gray-100 rounded-full h-4 overflow-hidden">
+        <div class="bar-fill h-4 rounded-full" style="width:${Math.max((v/max)*100, 2)}%; background-color:${color}"></div>
+      </div>
+      <span class="text-xs font-semibold w-12" style="color:${color}">${v}</span>
+    </div>`;
+  }).join('');
+}
+
+// ── Model Changes tab ──
+function getFilteredSortedModels() {
+  const filter = document.getElementById('models-search').value.toLowerCase();
+  let list = DATA.model_changes;
+  if (filter) {
+    list = list.filter(m => m.model.toLowerCase().includes(filter) || (m.old_name || '').toLowerCase().includes(filter) || (m.new_name || '').toLowerCase().includes(filter));
+  }
+  return [...list].sort((a, b) => {
+    let va = a[modelsSortKey] || '', vb = b[modelsSortKey] || '';
+    if (typeof va === 'string') { va = va.toLowerCase(); vb = vb.toLowerCase(); }
+    if (va < vb) return modelsSortAsc ? -1 : 1;
+    if (va > vb) return modelsSortAsc ? 1 : -1;
+    return 0;
+  });
+}
+
+function renderModels(page) {
+  const d = DATA;
+  // Badges
+  const badges = Object.entries(d.models_by_change_type).map(([t, c]) =>
+    `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${changeTypeBadge[t] || 'bg-gray-100 text-gray-800'}">${esc(t)} <span class="ml-1 opacity-70">${c}</span></span>`
+  ).join('');
+  document.getElementById('models-badges').innerHTML = badges;
+
+  const sorted = getFilteredSortedModels();
+  const pg = paginate(sorted, page);
+
+  document.getElementById('models-body').innerHTML = pg.rows.length === 0
+    ? '<tr><td colspan="6" class="px-4 py-3 text-sm text-gray-400 text-center">No model changes match</td></tr>'
+    : pg.rows.map(m => {
+        const rename = m.old_name && m.new_name ? `${esc(m.old_name)} &rarr; ${esc(m.new_name)}` : '-';
+        const score = m.rename_score != null ? ` <span class="text-xs text-gray-400">(${(m.rename_score * 100).toFixed(0)}%)</span>` : '';
+        return `<tr class="hover:bg-gray-50 transition">
+          <td class="px-4 py-2 text-sm font-mono font-medium text-gray-900">${esc(m.model)}</td>
+          <td class="px-4 py-2 text-sm">${badge(m.change_type)}</td>
+          <td class="px-4 py-2 text-sm">${badge(m.severity, severityBadge)}</td>
+          <td class="px-4 py-2 text-sm">${m.confidence ? badge(m.confidence, confidenceBadge) : '-'}</td>
+          <td class="px-4 py-2 text-sm text-gray-600">${rename}${score}</td>
+          <td class="px-4 py-2 text-sm text-gray-500 max-w-xs truncate" title="${esc(m.details || '')}">${esc(m.details || '-')}</td>
+        </tr>`;
+      }).join('');
+
+  renderPager('models-pager', pg.page, pg.totalPages, pg.total, renderModels);
+}
+
+document.getElementById('models-search').addEventListener('input', () => renderModels(1));
+
+document.querySelectorAll('#tab-models th[data-sort]').forEach(th => {
+  th.addEventListener('click', () => {
+    const key = th.dataset.sort;
+    if (modelsSortKey === key) { modelsSortAsc = !modelsSortAsc; } else { modelsSortKey = key; modelsSortAsc = true; }
+    renderModels(1);
+  });
+});
+
+// ── Field Changes tab ──
+function getFilteredSortedFields() {
+  const filter = document.getElementById('fields-search').value.toLowerCase();
+  let list = DATA.field_changes;
+  if (filter) {
+    list = list.filter(f => f.model.toLowerCase().includes(filter) || f.field_name.toLowerCase().includes(filter) || (f.old_name || '').toLowerCase().includes(filter) || (f.new_name || '').toLowerCase().includes(filter));
+  }
+  return [...list].sort((a, b) => {
+    let va = a[fieldsSortKey] || '', vb = b[fieldsSortKey] || '';
+    if (typeof va === 'string') { va = va.toLowerCase(); vb = vb.toLowerCase(); }
+    if (va < vb) return fieldsSortAsc ? -1 : 1;
+    if (va > vb) return fieldsSortAsc ? 1 : -1;
+    return 0;
+  });
+}
+
+function renderFields(page) {
+  const d = DATA;
+  // Badges: change types + severities
+  let badges = Object.entries(d.fields_by_change_type).map(([t, c]) =>
+    `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${changeTypeBadge[t] || 'bg-gray-100 text-gray-800'}">${esc(t)} <span class="ml-1 opacity-70">${c}</span></span>`
+  ).join('');
+  badges += '<span class="text-gray-300 mx-1">|</span>';
+  badges += Object.entries(d.fields_by_severity).map(([t, c]) =>
+    `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${severityBadge[t] || 'bg-gray-100 text-gray-800'}">${esc(t)} <span class="ml-1 opacity-70">${c}</span></span>`
+  ).join('');
+  document.getElementById('fields-badges').innerHTML = badges;
+
+  const sorted = getFilteredSortedFields();
+  const pg = paginate(sorted, page);
+
+  document.getElementById('fields-body').innerHTML = pg.rows.length === 0
+    ? '<tr><td colspan="7" class="px-4 py-3 text-sm text-gray-400 text-center">No field changes match</td></tr>'
+    : pg.rows.map(f => {
+        const typeChange = f.old_ttype && f.new_ttype ? `${esc(f.old_ttype)} &rarr; ${esc(f.new_ttype)}` : '-';
+        const rename = f.old_name && f.new_name ? `${esc(f.old_name)} &rarr; ${esc(f.new_name)}` : '-';
+        return `<tr class="hover:bg-gray-50 transition">
+          <td class="px-4 py-2 text-sm font-mono text-gray-900">${esc(f.model)}</td>
+          <td class="px-4 py-2 text-sm font-medium text-gray-700">${esc(f.field_name)}</td>
+          <td class="px-4 py-2 text-sm">${badge(f.change_type)}</td>
+          <td class="px-4 py-2 text-sm">${badge(f.severity, severityBadge)}</td>
+          <td class="px-4 py-2 text-sm text-gray-600">${typeChange}</td>
+          <td class="px-4 py-2 text-sm text-gray-600">${rename}</td>
+          <td class="px-4 py-2 text-sm text-gray-500 max-w-xs truncate" title="${esc(f.details || '')}">${esc(f.details || '-')}</td>
+        </tr>`;
+      }).join('');
+
+  renderPager('fields-pager', pg.page, pg.totalPages, pg.total, renderFields);
+}
+
+document.getElementById('fields-search').addEventListener('input', () => renderFields(1));
+
+document.querySelectorAll('#tab-fields th[data-sort]').forEach(th => {
+  th.addEventListener('click', () => {
+    const key = th.dataset.sort;
+    if (fieldsSortKey === key) { fieldsSortAsc = !fieldsSortAsc; } else { fieldsSortKey = key; fieldsSortAsc = true; }
+    renderFields(1);
+  });
+});
+
+// ── Table Changes tab ──
+function getFilteredSortedTables() {
+  const filter = document.getElementById('tables-search').value.toLowerCase();
+  let list = DATA.table_changes;
+  if (filter) {
+    list = list.filter(t => t.table_name.toLowerCase().includes(filter) || (t.old_name || '').toLowerCase().includes(filter) || (t.new_name || '').toLowerCase().includes(filter));
+  }
+  return [...list].sort((a, b) => {
+    let va = a[tablesSortKey] || '', vb = b[tablesSortKey] || '';
+    if (typeof va === 'string') { va = va.toLowerCase(); vb = vb.toLowerCase(); }
+    if (va < vb) return tablesSortAsc ? -1 : 1;
+    if (va > vb) return tablesSortAsc ? 1 : -1;
+    return 0;
+  });
+}
+
+function renderTables(page) {
+  const d = DATA;
+  // Badges
+  const badges = Object.entries(d.tables_by_change_type).map(([t, c]) =>
+    `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${changeTypeBadge[t] || 'bg-gray-100 text-gray-800'}">${esc(t)} <span class="ml-1 opacity-70">${c}</span></span>`
+  ).join('');
+  document.getElementById('tables-badges').innerHTML = badges;
+
+  const sorted = getFilteredSortedTables();
+  const pg = paginate(sorted, page);
+
+  document.getElementById('tables-body').innerHTML = pg.rows.length === 0
+    ? '<tr><td colspan="6" class="px-4 py-3 text-sm text-gray-400 text-center">No table changes match</td></tr>'
+    : pg.rows.map(t => {
+        const rename = t.old_name && t.new_name ? `${esc(t.old_name)} &rarr; ${esc(t.new_name)}` : '-';
+        return `<tr class="hover:bg-gray-50 transition">
+          <td class="px-4 py-2 text-sm font-mono font-medium text-gray-900">${esc(t.table_name)}</td>
+          <td class="px-4 py-2 text-sm">${badge(t.change_type)}</td>
+          <td class="px-4 py-2 text-sm">${badge(t.severity, severityBadge)}</td>
+          <td class="px-4 py-2 text-sm text-gray-600">${rename}</td>
+          <td class="px-4 py-2 text-sm text-gray-700">${t.column_changes_count || '-'}</td>
+          <td class="px-4 py-2 text-sm text-gray-500 max-w-xs truncate" title="${esc(t.details || '')}">${esc(t.details || '-')}</td>
+        </tr>`;
+      }).join('');
+
+  renderPager('tables-pager', pg.page, pg.totalPages, pg.total, renderTables);
+}
+
+document.getElementById('tables-search').addEventListener('input', () => renderTables(1));
+
+document.querySelectorAll('#tab-tables th[data-sort]').forEach(th => {
+  th.addEventListener('click', () => {
+    const key = th.dataset.sort;
+    if (tablesSortKey === key) { tablesSortAsc = !tablesSortAsc; } else { tablesSortKey = key; tablesSortAsc = true; }
+    renderTables(1);
+  });
+});
+
+// ── JSON viewer (same pattern as snapshot) ──
+let jsonLoaded = false;
+async function loadRawJson() {
+  if (jsonLoaded) return;
+  const btn = document.getElementById('json-load-btn');
+  btn.textContent = 'Loading...';
+  btn.disabled = true;
+  try {
+    const resp = await fetch(`/api/analysis/${ANALYSIS_ID}/raw`);
+    const text = await resp.text();
+    const sizeKB = (text.length / 1024).toFixed(0);
+    document.getElementById('json-size').textContent = `${sizeKB} KB`;
+
+    const allLines = text.split('\n');
+    const truncated = allLines.length > JSON_MAX_LINES;
+    const lines = truncated ? allLines.slice(0, JSON_MAX_LINES) : allLines;
+
+    const chunks = [];
+    for (let i = 0; i < lines.length; i++) {
+      chunks.push(highlightLine(lines[i]));
+    }
+    if (truncated) {
+      document.getElementById('json-truncated-banner').classList.remove('hidden');
+    }
+
+    document.getElementById('json-content').innerHTML = chunks.join('\n');
+    document.getElementById('json-placeholder').classList.add('hidden');
+    document.getElementById('json-container').classList.remove('hidden');
+    jsonLoaded = true;
+    btn.textContent = 'Loaded';
+  } catch {
+    btn.textContent = 'Failed to load';
+    btn.disabled = false;
+  }
+}
+
+function highlightLine(line) {
+  let s = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  s = s.replace(/^(\s*)"([^"\\]*(\\.[^"\\]*)*)"(\s*:)/,
+    '$1<span class="json-key">"$2"</span>$4');
+  s = s.replace(/:\s*"([^"\\]*(\\.[^"\\]*)*)"/, ': <span class="json-string">"$1"</span>');
+  s = s.replace(/^\s*"([^"\\]*(\\.[^"\\]*)*)"(\s*[,\]]?)$/,
+    (m, val, _g, trail) => {
+      if (m.includes('json-key')) return m;
+      return m.replace(`"${val}"`, `<span class="json-string">"${val}"</span>`);
+    });
+  s = s.replace(/(:\s*)(-?\d+\.?\d*([eE][+-]?\d+)?)(\s*[,\n}]?)/g, '$1<span class="json-number">$2</span>$4');
+  s = s.replace(/\b(true|false)\b/g, '<span class="json-bool">$1</span>');
+  s = s.replace(/\bnull\b/g, '<span class="json-null">null</span>');
+  return s;
+}
+
+// ── Util ──
+function esc(s) { if (s == null) return ''; const d = document.createElement('div'); d.textContent = String(s); return d.innerHTML; }
+function formatDate(s) {
+  if (!s) return '-';
+  try { return new Date(s).toLocaleString(); } catch { return s; }
+}
+
 load();
 </script>
 {% endblock %}

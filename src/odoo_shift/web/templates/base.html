@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full bg-gray-50">
+<html lang="en" class="h-full">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,6 +7,7 @@
 <script src="https://cdn.tailwindcss.com"></script>
 <script>
 tailwind.config = {
+  darkMode: 'class',
   theme: {
     extend: {
       fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
@@ -16,30 +17,64 @@ tailwind.config = {
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/style.css">
 <style>
   .log-container { font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace; }
   @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
   .fade-in { animation: fadeIn 0.3s ease; }
   @keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
   .animate-pulse-dot { animation: pulse-dot 1.5s ease-in-out infinite; }
+  @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+  .skeleton { background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; border-radius: 6px; }
+  .dark .skeleton { background: linear-gradient(90deg, #334155 25%, #475569 50%, #334155 75%); background-size: 200% 100%; }
 </style>
 {% block head %}{% endblock %}
+<script>
+  // Apply dark mode before render to avoid flash
+  if (localStorage.getItem('oshift-theme') === 'dark' || (!localStorage.getItem('oshift-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+    document.documentElement.classList.add('dark');
+  }
+</script>
 </head>
-<body class="h-full font-sans text-gray-900 antialiased">
+<body class="h-full font-sans text-gray-900 dark:text-gray-100 antialiased bg-gray-50 dark:bg-gray-900 transition-colors">
 
 <!-- Navbar -->
-<nav class="bg-indigo-600 shadow-lg">
+<nav class="bg-indigo-600 dark:bg-indigo-900 shadow-lg">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="flex items-center justify-between h-14">
-      <a href="/" class="text-white font-bold text-lg tracking-tight">Odoo Shift</a>
-      <div class="flex items-center space-x-1">
-        <a href="/" class="text-indigo-100 hover:text-white hover:bg-indigo-500 px-3 py-1.5 rounded-md text-sm font-medium transition">Dashboard</a>
-        <a href="/snapshots" class="text-indigo-100 hover:text-white hover:bg-indigo-500 px-3 py-1.5 rounded-md text-sm font-medium transition">Snapshots</a>
-        <a href="/analyses" class="text-indigo-100 hover:text-white hover:bg-indigo-500 px-3 py-1.5 rounded-md text-sm font-medium transition">Analyses</a>
-        <a href="/plans" class="text-indigo-100 hover:text-white hover:bg-indigo-500 px-3 py-1.5 rounded-md text-sm font-medium transition">Plans</a>
-        <a href="/executions" class="text-indigo-100 hover:text-white hover:bg-indigo-500 px-3 py-1.5 rounded-md text-sm font-medium transition">Executions</a>
-        <a href="/validations" class="text-indigo-100 hover:text-white hover:bg-indigo-500 px-3 py-1.5 rounded-md text-sm font-medium transition">Validations</a>
+      <a href="/" class="text-white font-bold text-lg tracking-tight flex items-center gap-2">
+        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/></svg>
+        Odoo Shift
+      </a>
+      <!-- Desktop nav -->
+      <div class="hidden md:flex items-center space-x-1">
+        <a href="/" data-nav="/" class="nav-link text-indigo-100 hover:text-white hover:bg-indigo-500 dark:hover:bg-indigo-800 px-3 py-1.5 rounded-md text-sm font-medium transition">Dashboard</a>
+        <a href="/snapshots" data-nav="/snapshots" class="nav-link text-indigo-100 hover:text-white hover:bg-indigo-500 dark:hover:bg-indigo-800 px-3 py-1.5 rounded-md text-sm font-medium transition">Snapshots</a>
+        <a href="/analyses" data-nav="/analyses" class="nav-link text-indigo-100 hover:text-white hover:bg-indigo-500 dark:hover:bg-indigo-800 px-3 py-1.5 rounded-md text-sm font-medium transition">Analyses</a>
+        <a href="/plans" data-nav="/plans" class="nav-link text-indigo-100 hover:text-white hover:bg-indigo-500 dark:hover:bg-indigo-800 px-3 py-1.5 rounded-md text-sm font-medium transition">Plans</a>
+        <a href="/executions" data-nav="/executions" class="nav-link text-indigo-100 hover:text-white hover:bg-indigo-500 dark:hover:bg-indigo-800 px-3 py-1.5 rounded-md text-sm font-medium transition">Executions</a>
+        <a href="/validations" data-nav="/validations" class="nav-link text-indigo-100 hover:text-white hover:bg-indigo-500 dark:hover:bg-indigo-800 px-3 py-1.5 rounded-md text-sm font-medium transition">Validations</a>
+        <button id="theme-toggle" type="button" class="ml-3 p-1.5 rounded-md text-indigo-200 hover:text-white hover:bg-indigo-500 dark:hover:bg-indigo-800 transition" title="Toggle dark mode">
+          <svg id="icon-sun" class="w-5 h-5 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          <svg id="icon-moon" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        </button>
       </div>
+      <!-- Mobile hamburger -->
+      <button id="mobile-menu-btn" type="button" class="md:hidden p-2 rounded-md text-indigo-200 hover:text-white hover:bg-indigo-500 transition">
+        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+    </div>
+  </div>
+  <!-- Mobile menu -->
+  <div id="mobile-menu" class="hidden md:hidden border-t border-indigo-500 dark:border-indigo-800">
+    <div class="px-4 py-3 space-y-1">
+      <a href="/" data-nav="/" class="nav-link block text-indigo-100 hover:text-white hover:bg-indigo-500 dark:hover:bg-indigo-800 px-3 py-2 rounded-md text-sm font-medium transition">Dashboard</a>
+      <a href="/snapshots" data-nav="/snapshots" class="nav-link block text-indigo-100 hover:text-white hover:bg-indigo-500 dark:hover:bg-indigo-800 px-3 py-2 rounded-md text-sm font-medium transition">Snapshots</a>
+      <a href="/analyses" data-nav="/analyses" class="nav-link block text-indigo-100 hover:text-white hover:bg-indigo-500 dark:hover:bg-indigo-800 px-3 py-2 rounded-md text-sm font-medium transition">Analyses</a>
+      <a href="/plans" data-nav="/plans" class="nav-link block text-indigo-100 hover:text-white hover:bg-indigo-500 dark:hover:bg-indigo-800 px-3 py-2 rounded-md text-sm font-medium transition">Plans</a>
+      <a href="/executions" data-nav="/executions" class="nav-link block text-indigo-100 hover:text-white hover:bg-indigo-500 dark:hover:bg-indigo-800 px-3 py-2 rounded-md text-sm font-medium transition">Executions</a>
+      <a href="/validations" data-nav="/validations" class="nav-link block text-indigo-100 hover:text-white hover:bg-indigo-500 dark:hover:bg-indigo-800 px-3 py-2 rounded-md text-sm font-medium transition">Validations</a>
+      <button id="theme-toggle-mobile" type="button" class="w-full text-left text-indigo-100 hover:text-white hover:bg-indigo-500 dark:hover:bg-indigo-800 px-3 py-2 rounded-md text-sm font-medium transition">Toggle Dark Mode</button>
     </div>
   </div>
 </nav>
@@ -50,11 +85,51 @@ tailwind.config = {
 </main>
 
 <!-- Footer -->
-<footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 border-t border-gray-200 mt-8">
-  <p class="text-center text-xs text-gray-400">Odoo Shift v{{ version | default('0.1.0') }}</p>
+<footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 border-t border-gray-200 dark:border-gray-700 mt-8">
+  <p class="text-center text-xs text-gray-400 dark:text-gray-500">Odoo Shift v{{ version | default('0.1.0') }}</p>
 </footer>
 
+<!-- Toast container -->
+<div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col-reverse gap-2 max-w-sm"></div>
+
 <script src="/static/js/app.js"></script>
+<script>
+// Active nav link highlighting
+(function() {
+  const path = window.location.pathname;
+  document.querySelectorAll('.nav-link').forEach(a => {
+    const nav = a.dataset.nav;
+    if (!nav) return;
+    const isActive = (nav === '/' && path === '/') || (nav !== '/' && path.startsWith(nav));
+    if (isActive) {
+      a.classList.add('bg-indigo-700', 'dark:bg-indigo-800', 'text-white');
+      a.classList.remove('text-indigo-100');
+    }
+  });
+})();
+
+// Mobile menu toggle
+document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+  document.getElementById('mobile-menu').classList.toggle('hidden');
+});
+
+// Dark mode toggle
+function toggleTheme() {
+  const html = document.documentElement;
+  html.classList.toggle('dark');
+  const isDark = html.classList.contains('dark');
+  localStorage.setItem('oshift-theme', isDark ? 'dark' : 'light');
+  updateThemeIcons();
+}
+function updateThemeIcons() {
+  const isDark = document.documentElement.classList.contains('dark');
+  document.getElementById('icon-sun').classList.toggle('hidden', !isDark);
+  document.getElementById('icon-moon').classList.toggle('hidden', isDark);
+}
+document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+document.getElementById('theme-toggle-mobile').addEventListener('click', toggleTheme);
+updateThemeIcons();
+</script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

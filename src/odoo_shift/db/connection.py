@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 from contextlib import contextmanager
 from typing import Any, Generator
 
@@ -12,6 +13,9 @@ from psycopg.rows import dict_row
 from odoo_shift.core.exceptions import DatabaseError
 
 logger = logging.getLogger(__name__)
+
+_pool_lock = threading.Lock()
+_pools: dict[str, Any] = {}  # DSN -> PooledConnectionManager (populated at runtime)
 
 
 class DatabaseConnection:
@@ -131,3 +135,82 @@ class DatabaseConnection:
 
     def __exit__(self, *exc: object) -> None:
         self.close()
+
+
+class PooledConnectionManager:
+    """Connection pool manager using psycopg_pool.
+
+    Keyed singleton per DSN: calling ``get_pool(dsn)`` twice returns the
+    same pool instance.  Designed for the web UI where multiple concurrent
+    requests share a bounded set of connections.
+    """
+
+    def __init__(
+        self,
+        dsn: str,
+        *,
+        min_size: int = 2,
+        max_size: int = 10,
+        max_idle: float = 300.0,
+        statement_timeout: int = 300_000,
+    ) -> None:
+        from psycopg_pool import ConnectionPool
+
+        self.dsn = dsn
+        self.statement_timeout = statement_timeout
+        self._pool = ConnectionPool(
+            conninfo=dsn,
+            min_size=min_size,
+            max_size=max_size,
+            max_idle=max_idle,
+            kwargs={"autocommit": True, "row_factory": dict_row},
+        )
+        logger.info(
+            "Connection pool created (min=%d, max=%d, max_idle=%.0fs)",
+            min_size, max_size, max_idle,
+        )
+
+    @contextmanager
+    def connection(self) -> Generator[psycopg.Connection, None, None]:
+        """Checkout a connection from the pool (context manager)."""
+        with self._pool.connection() as conn:
+            if self.statement_timeout:
+                conn.execute(f"SET statement_timeout = {self.statement_timeout}")
+            yield conn
+
+    def execute(self, sql: str, params: Any = None) -> list[dict[str, Any]]:
+        """Execute a query using a pooled connection and return rows as dicts."""
+        with self.connection() as conn:
+            cur = conn.execute(sql, params)
+            if cur.description is None:
+                return []
+            return cur.fetchall()  # type: ignore[return-value]
+
+    def close(self) -> None:
+        """Shut down the pool and release all connections."""
+        self._pool.close()
+        logger.info("Connection pool closed")
+
+    @staticmethod
+    def get_pool(
+        dsn: str,
+        *,
+        min_size: int = 2,
+        max_size: int = 10,
+        max_idle: float = 300.0,
+    ) -> PooledConnectionManager:
+        """Get or create a singleton pool for the given DSN."""
+        with _pool_lock:
+            if dsn not in _pools:
+                _pools[dsn] = PooledConnectionManager(
+                    dsn, min_size=min_size, max_size=max_size, max_idle=max_idle,
+                )
+            return _pools[dsn]
+
+    @staticmethod
+    def close_all_pools() -> None:
+        """Shut down every pool (call on application shutdown)."""
+        with _pool_lock:
+            for pool in _pools.values():
+                pool.close()
+            _pools.clear()

@@ -25,6 +25,23 @@
   --radius-lg: 12px;
 }
 
+.dark {
+  --bg: #0f172a;
+  --card: #1e293b;
+  --border: #334155;
+  --border-light: #1e293b;
+  --primary-light: #312e81;
+  --primary-dark: #818cf8;
+  --success-light: #052e16;
+  --warning-light: #451a03;
+  --danger-light: #450a0a;
+  --info-light: #083344;
+  --text: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --muted: #64748b;
+  --bg-input: #1e293b;
+}
+
 /* ── Reset ──────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 body {
@@ -90,6 +107,7 @@ th, td { padding: 0.6rem 0.85rem; text-align: left; border-bottom: 1px solid var
 th { background: var(--bg); font-weight: 600; font-size: 0.78rem; text-transform: uppercase;
      letter-spacing: 0.04em; color: var(--text-secondary); position: sticky; top: 0; }
 tr:hover { background: #f8fafc; }
+.dark tr:hover { background: #1e293b; }
 td a { color: var(--primary); text-decoration: none; font-weight: 500; }
 td a:hover { text-decoration: underline; }
 
@@ -105,6 +123,14 @@ td a:hover { text-decoration: underline; }
 .badge-warning { background: var(--warning-light); color: #92400e; }
 .badge-info { background: var(--info-light); color: #0e7490; }
 .badge-skipped { background: var(--bg); color: var(--muted); }
+.badge-retry { background: #fef3c7; color: #92400e; font-size: 0.65rem; }
+
+.dark .badge-added, .dark .badge-passed { color: #4ade80; }
+.dark .badge-removed, .dark .badge-failed { color: #f87171; }
+.dark .badge-renamed { color: #a5b4fc; }
+.dark .badge-modified, .dark .badge-type_changed, .dark .badge-warning { color: #fbbf24; }
+.dark .badge-info { color: #22d3ee; }
+.dark .badge-retry { color: #fbbf24; background: #451a03; }
 
 /* ── Progress bar ───────────────── */
 .progress-bar { background: var(--border); border-radius: 50px; height: 10px; overflow: hidden; margin: 0.5rem 0; }
@@ -182,6 +208,7 @@ button, .btn {
 }
 button:hover, .btn:hover { background: var(--primary-dark); box-shadow: var(--shadow); transform: translateY(-1px); }
 button:active, .btn:active { transform: translateY(0); }
+button:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
 .btn-outline {
   background: transparent; color: var(--primary); border: 1px solid var(--primary); box-shadow: none;
 }
@@ -190,6 +217,14 @@ button:active, .btn:active { transform: translateY(0); }
 .btn-success:hover { background: #16a34a; }
 .btn-danger { background: var(--danger); }
 .btn-danger:hover { background: #dc2626; }
+
+/* ── Spinner for loading buttons ── */
+.btn-spinner {
+  width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: #fff; border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
 
 /* ── Filter bar ─────────────────── */
 .filter-bar { margin: 1rem 0; display: flex; align-items: center; gap: 0.75rem; }
@@ -207,6 +242,26 @@ button:active, .btn:active { transform: translateY(0); }
 .alert-success { background: var(--success-light); color: #166534; border: 1px solid #bbf7d0; }
 .alert-error { background: var(--danger-light); color: #991b1b; border: 1px solid #fecaca; }
 .alert-warning { background: var(--warning-light); color: #92400e; border: 1px solid #fde68a; }
+.dark .alert-success { color: #4ade80; border-color: #166534; }
+.dark .alert-error { color: #f87171; border-color: #450a0a; }
+.dark .alert-warning { color: #fbbf24; border-color: #451a03; }
+
+/* ── Toast ──────────────────────── */
+.toast {
+  padding: 0.75rem 1rem; border-radius: var(--radius); color: #fff;
+  font-size: 0.85rem; box-shadow: var(--shadow-md); max-width: 360px;
+  display: flex; align-items: center; gap: 0.75rem;
+  animation: fadeIn 0.3s ease;
+}
+.toast-error { background: #ef4444; }
+.toast-success { background: #22c55e; }
+.toast-info { background: #6366f1; }
+.toast .toast-dismiss {
+  background: none; border: none; color: rgba(255,255,255,0.7);
+  cursor: pointer; padding: 0; margin-left: auto; font-size: 1.1rem;
+  line-height: 1; box-shadow: none; transform: none;
+}
+.toast .toast-dismiss:hover { color: #fff; background: none; box-shadow: none; transform: none; }
 
 /* ── Helpers ────────────────────── */
 .muted { color: var(--muted); }
@@ -221,3 +276,8 @@ ul li a { color: var(--primary); text-decoration: none; }
 ul li a:hover { text-decoration: underline; }
 .empty-state { text-align: center; padding: 2.5rem 1rem; color: var(--muted); }
 .empty-state p { font-size: 0.9rem; }
+
+/* ── Skeleton loading placeholders ── */
+.skeleton-text { height: 0.85rem; margin-bottom: 0.5rem; }
+.skeleton-title { height: 1.5rem; width: 60%; margin-bottom: 0.75rem; }
+.skeleton-card { height: 200px; }

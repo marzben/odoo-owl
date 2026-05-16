@@ -6,6 +6,7 @@ import json
 import logging
 import uuid
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,19 @@ from odoo_shift.core.models import (
 logger = logging.getLogger(__name__)
 
 ARTIFACT_DIRS = ("snapshots", "analyses", "plans", "executions", "validations")
+
+
+def _read_json_cached(path: Path) -> dict[str, Any] | None:
+    """Read and parse a JSON file with mtime-based caching."""
+    if not path.exists():
+        return None
+    return _read_json_with_mtime(str(path), path.stat().st_mtime_ns)
+
+
+@lru_cache(maxsize=64)
+def _read_json_with_mtime(path_str: str, _mtime_ns: int) -> dict[str, Any]:
+    """LRU-cached JSON read; cache is invalidated when mtime changes."""
+    return json.loads(Path(path_str).read_text(encoding="utf-8"))
 
 
 def _generate_id(prefix: str) -> str:
@@ -84,9 +98,7 @@ class WorkspaceManager:
 
     def get_snapshot_raw(self, snapshot_id: str) -> dict[str, Any] | None:
         path = self.root / "snapshots" / f"{snapshot_id}.json"
-        if not path.exists():
-            return None
-        return json.loads(path.read_text(encoding="utf-8"))
+        return _read_json_cached(path)
 
     # ── Analyses ──────────────────────────────────────────
 
@@ -127,9 +139,7 @@ class WorkspaceManager:
 
     def get_analysis_raw(self, analysis_id: str) -> dict[str, Any] | None:
         path = self.root / "analyses" / f"{analysis_id}.json"
-        if not path.exists():
-            return None
-        return json.loads(path.read_text(encoding="utf-8"))
+        return _read_json_cached(path)
 
     # ── Plans ─────────────────────────────────────────────
 
@@ -147,7 +157,7 @@ class WorkspaceManager:
 
     def list_plans(self) -> list[dict[str, Any]]:
         results = []
-        for p in sorted((self.root / "plans").glob("*.json")):
+        for p in sorted((self.root / "plans").glob("*.json"), key=lambda f: f.stat().st_mtime, reverse=True):
             try:
                 data = json.loads(p.read_text(encoding="utf-8"))
                 results.append({
@@ -158,6 +168,9 @@ class WorkspaceManager:
                     "destructive_operations": sum(
                         1 for op in data.get("operations", []) if op.get("destructive")
                     ),
+                    "created_at": datetime.fromtimestamp(
+                        p.stat().st_mtime, tz=timezone.utc
+                    ).isoformat(),
                 })
             except Exception:
                 logger.warning("Skipping invalid plan file: %s", p.name)
@@ -171,9 +184,7 @@ class WorkspaceManager:
 
     def get_plan_raw(self, plan_id: str) -> dict[str, Any] | None:
         path = self.root / "plans" / f"{plan_id}.json"
-        if not path.exists():
-            return None
-        return json.loads(path.read_text(encoding="utf-8"))
+        return _read_json_cached(path)
 
     # ── Executions ────────────────────────────────────────
 
@@ -191,15 +202,17 @@ class WorkspaceManager:
 
     def list_executions(self) -> list[dict[str, Any]]:
         results = []
-        for p in sorted((self.root / "executions").glob("*.json")):
+        for p in sorted((self.root / "executions").glob("*.json"), key=lambda f: f.stat().st_mtime, reverse=True):
             try:
                 data = json.loads(p.read_text(encoding="utf-8"))
+                total = data.get("operations_total", 0)
+                completed = data.get("operations_completed", 0)
                 results.append({
                     "id": p.stem,
                     "plan_id": data.get("plan_id", ""),
                     "mode": data.get("mode", ""),
                     "status": data.get("status", ""),
-                    "progress_pct": data.get("progress_pct", 0),
+                    "progress_pct": round((completed / total * 100) if total > 0 else 0, 1),
                 })
             except Exception:
                 logger.warning("Skipping invalid execution file: %s", p.name)
@@ -213,9 +226,7 @@ class WorkspaceManager:
 
     def get_execution_raw(self, execution_id: str) -> dict[str, Any] | None:
         path = self.root / "executions" / f"{execution_id}.json"
-        if not path.exists():
-            return None
-        return json.loads(path.read_text(encoding="utf-8"))
+        return _read_json_cached(path)
 
     # ── Validations ───────────────────────────────────────
 
@@ -250,6 +261,4 @@ class WorkspaceManager:
 
     def get_validation_raw(self, validation_id: str) -> dict[str, Any] | None:
         path = self.root / "validations" / f"{validation_id}.json"
-        if not path.exists():
-            return None
-        return json.loads(path.read_text(encoding="utf-8"))
+        return _read_json_cached(path)

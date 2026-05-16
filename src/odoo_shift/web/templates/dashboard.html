@@ -2,15 +2,45 @@
 {% block title %}Odoo Shift - Dashboard{% endblock %}
 {% block content %}
 <div class="mb-8">
-  <h1 class="text-2xl font-bold text-gray-900">Migration Dashboard</h1>
-  <p class="mt-1 text-sm text-gray-500">Pipeline complet en 5 etapes : Snapshot, Analyze, Plan, Migrate, Validate</p>
+  <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Migration Dashboard</h1>
+  <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Complete 5-step pipeline: Snapshot, Analyze, Plan, Migrate, Validate</p>
+</div>
+
+<!-- Pipeline stepper -->
+<div class="mb-8 hidden sm:block">
+  <div class="flex items-center justify-between max-w-3xl mx-auto">
+    <div class="flex flex-col items-center gap-1">
+      <span class="flex items-center justify-center w-9 h-9 rounded-full bg-indigo-600 text-white text-sm font-bold shadow-md">1</span>
+      <span class="text-xs font-medium text-gray-600 dark:text-gray-400">Snapshot</span>
+    </div>
+    <div class="flex-1 h-0.5 bg-gray-300 dark:bg-gray-600 mx-2"></div>
+    <div class="flex flex-col items-center gap-1">
+      <span class="flex items-center justify-center w-9 h-9 rounded-full bg-sky-600 text-white text-sm font-bold shadow-md">2</span>
+      <span class="text-xs font-medium text-gray-600 dark:text-gray-400">Analyze</span>
+    </div>
+    <div class="flex-1 h-0.5 bg-gray-300 dark:bg-gray-600 mx-2"></div>
+    <div class="flex flex-col items-center gap-1">
+      <span class="flex items-center justify-center w-9 h-9 rounded-full bg-violet-600 text-white text-sm font-bold shadow-md">3</span>
+      <span class="text-xs font-medium text-gray-600 dark:text-gray-400">Plan</span>
+    </div>
+    <div class="flex-1 h-0.5 bg-gray-300 dark:bg-gray-600 mx-2"></div>
+    <div class="flex flex-col items-center gap-1">
+      <span class="flex items-center justify-center w-9 h-9 rounded-full bg-amber-600 text-white text-sm font-bold shadow-md">4</span>
+      <span class="text-xs font-medium text-gray-600 dark:text-gray-400">Migrate</span>
+    </div>
+    <div class="flex-1 h-0.5 bg-gray-300 dark:bg-gray-600 mx-2"></div>
+    <div class="flex flex-col items-center gap-1">
+      <span class="flex items-center justify-center w-9 h-9 rounded-full bg-emerald-600 text-white text-sm font-bold shadow-md">5</span>
+      <span class="text-xs font-medium text-gray-600 dark:text-gray-400">Validate</span>
+    </div>
+  </div>
 </div>
 
 <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
 
   <!-- ── 1. Snapshot ──────────────── -->
-  <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-    <div class="bg-indigo-50 px-5 py-3 border-b border-indigo-100 flex items-center gap-3">
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+    <div class="bg-indigo-50 dark:bg-indigo-900/30 px-5 py-3 border-b border-indigo-100 dark:border-indigo-800 flex items-center gap-3">
       <span class="flex items-center justify-center w-7 h-7 rounded-full bg-indigo-600 text-white text-xs font-bold">1</span>
       <h2 class="font-semibold text-gray-900">Snapshot</h2>
     </div>
@@ -60,8 +90,8 @@
   </div>
 
   <!-- ── 1b. Quick Analyze ─────────── -->
-  <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden lg:col-span-2 xl:col-span-3">
-    <div class="bg-gradient-to-r from-sky-50 to-indigo-50 px-5 py-3 border-b border-sky-100 flex items-center gap-3">
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden lg:col-span-2 xl:col-span-3">
+    <div class="bg-gradient-to-r from-sky-50 to-indigo-50 dark:from-sky-900/30 dark:to-indigo-900/30 px-5 py-3 border-b border-sky-100 dark:border-sky-800 flex items-center gap-3">
       <span class="flex items-center justify-center w-7 h-7 rounded-full bg-gradient-to-br from-indigo-600 to-sky-600 text-white text-xs font-bold">&#9889;</span>
       <h2 class="font-semibold text-gray-900">Quick Analyze</h2>
       <span class="text-xs bg-sky-100 text-sky-700 px-2 py-0.5 rounded-full font-medium">Snapshot + Snapshot + Analyze in one step</span>
@@ -161,8 +191,8 @@
   </div>
 
   <!-- ── 2. Analyze ───────────────── -->
-  <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-    <div class="bg-sky-50 px-5 py-3 border-b border-sky-100 flex items-center gap-3">
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+    <div class="bg-sky-50 dark:bg-sky-900/30 px-5 py-3 border-b border-sky-100 dark:border-sky-800 flex items-center gap-3">
       <span class="flex items-center justify-center w-7 h-7 rounded-full bg-sky-600 text-white text-xs font-bold">2</span>
       <h2 class="font-semibold text-gray-900">Analyze</h2>
     </div>
@@ -179,8 +209,8 @@
   </div>
 
   <!-- ── 3. Plan ──────────────────── -->
-  <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-    <div class="bg-violet-50 px-5 py-3 border-b border-violet-100 flex items-center gap-3">
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+    <div class="bg-violet-50 dark:bg-violet-900/30 px-5 py-3 border-b border-violet-100 dark:border-violet-800 flex items-center gap-3">
       <span class="flex items-center justify-center w-7 h-7 rounded-full bg-violet-600 text-white text-xs font-bold">3</span>
       <h2 class="font-semibold text-gray-900">Plan</h2>
     </div>
@@ -197,8 +227,8 @@
   </div>
 
   <!-- ── 4. Migrate ───────────────── -->
-  <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-    <div class="bg-amber-50 px-5 py-3 border-b border-amber-100 flex items-center gap-3">
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+    <div class="bg-amber-50 dark:bg-amber-900/30 px-5 py-3 border-b border-amber-100 dark:border-amber-800 flex items-center gap-3">
       <span class="flex items-center justify-center w-7 h-7 rounded-full bg-amber-600 text-white text-xs font-bold">4</span>
       <h2 class="font-semibold text-gray-900">Migrate</h2>
     </div>
@@ -251,8 +281,8 @@
   </div>
 
   <!-- ── 5. Validate ──────────────── -->
-  <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-    <div class="bg-emerald-50 px-5 py-3 border-b border-emerald-100 flex items-center gap-3">
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+    <div class="bg-emerald-50 dark:bg-emerald-900/30 px-5 py-3 border-b border-emerald-100 dark:border-emerald-800 flex items-center gap-3">
       <span class="flex items-center justify-center w-7 h-7 rounded-full bg-emerald-600 text-white text-xs font-bold">5</span>
       <h2 class="font-semibold text-gray-900">Validate</h2>
     </div>
@@ -350,7 +380,7 @@ populateSelect('/api/snapshots/', ['sel-source-snap', 'sel-target-snap', 'sel-pl
 populateSelect('/api/analysis/', ['sel-analysis'],
   a => `${a.id} (${a.source_version} \u2192 ${a.target_version})`);
 populateSelect('/api/plans/', ['sel-plan', 'sel-val-plan'],
-  p => `${p.id} (${p.source_version} \u2192 ${p.target_version}, ${p.total_operations} ops)`);
+  p => { const d = p.created_at ? new Date(p.created_at).toLocaleString() : ''; return `${p.id} (${p.source_version} \u2192 ${p.target_version}, ${p.total_operations} ops${d ? ', ' + d : ''})`; });
 
 // ── Build db_url from a specific .db-connect block ──
 function getDbUrlFromBlock(block) {
@@ -384,7 +414,6 @@ function setupForm(formId, endpoint) {
   const form = document.getElementById(formId);
   if (!form) return;
   const btn = form.querySelector('button[type="submit"]');
-  const originalText = btn.textContent;
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(form);
@@ -399,8 +428,7 @@ function setupForm(formId, endpoint) {
       body.db_url = dbUrl;
     }
     try {
-      btn.disabled = true; btn.textContent = 'Starting...';
-      btn.classList.add('opacity-75');
+      setButtonLoading(btn, true, 'Starting...');
       const resp = await fetch(endpoint, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
       if (resp.ok) {
         const data = await resp.json();
@@ -408,11 +436,11 @@ function setupForm(formId, endpoint) {
       } else {
         const err = await resp.json();
         showToast(err.detail || 'Operation failed', 'error');
-        btn.disabled = false; btn.textContent = originalText; btn.classList.remove('opacity-75');
+        setButtonLoading(btn, false);
       }
     } catch (err) {
       showToast('Request failed: ' + err.message, 'error');
-      btn.disabled = false; btn.textContent = originalText; btn.classList.remove('opacity-75');
+      setButtonLoading(btn, false);
     }
   });
 }
@@ -428,7 +456,6 @@ setupForm('form-validate',  '/api/operations/validate');
   const form = document.getElementById('form-quick-analyze');
   if (!form) return;
   const btn = form.querySelector('button[type="submit"]');
-  const originalText = btn.textContent;
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const srcBlock = form.querySelector('[data-group="qa-src"]');
@@ -447,7 +474,7 @@ setupForm('form-validate',  '/api/operations/validate');
     if (fd.get('source_version')) body.source_version = fd.get('source_version');
     if (fd.get('target_version')) body.target_version = fd.get('target_version');
     try {
-      btn.disabled = true; btn.textContent = 'Starting...'; btn.classList.add('opacity-75');
+      setButtonLoading(btn, true, 'Connecting...');
       const resp = await fetch('/api/operations/quick-analyze', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
       if (resp.ok) {
         const data = await resp.json();
@@ -455,11 +482,11 @@ setupForm('form-validate',  '/api/operations/validate');
       } else {
         const err = await resp.json();
         showToast(err.detail || 'Operation failed', 'error');
-        btn.disabled = false; btn.textContent = originalText; btn.classList.remove('opacity-75');
+        setButtonLoading(btn, false);
       }
     } catch (err) {
       showToast('Request failed: ' + err.message, 'error');
-      btn.disabled = false; btn.textContent = originalText; btn.classList.remove('opacity-75');
+      setButtonLoading(btn, false);
     }
   });
 })();

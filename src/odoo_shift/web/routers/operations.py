@@ -71,12 +71,16 @@ def _get_task_manager():
 # ── Synchronous pipeline functions (run in thread) ────
 
 def _run_snapshot(db_url: str, version: str | None, event_bus, label: str | None = None) -> str:
-    from odoo_shift.db.connection import DatabaseConnection
+    from odoo_shift.db.connection import PooledConnectionManager, DatabaseConnection
     from odoo_shift.analysis.snapshot import capture_snapshot
     from odoo_shift.core.enums import OdooVersion
 
     odoo_ver = OdooVersion(version) if version else None
-    with DatabaseConnection(db_url) as db:
+    pool = PooledConnectionManager.get_pool(db_url)
+    with pool.connection() as conn:
+        # Wrap pooled connection into a lightweight DatabaseConnection interface
+        db = DatabaseConnection(db_url)
+        db._conn = conn
         snap = capture_snapshot(db, version=odoo_ver, event_bus=event_bus)
 
     ws = _get_workspace()
@@ -121,7 +125,7 @@ def _run_plan(analysis_id: str, source_snapshot_id: str | None, event_bus) -> st
 
 def _run_migrate(plan_id: str, db_url: str, mode: str, on_failure: str, event_bus) -> str:
     from odoo_shift.execution.executor import MigrationExecutor
-    from odoo_shift.db.connection import DatabaseConnection
+    from odoo_shift.db.connection import PooledConnectionManager, DatabaseConnection
     from odoo_shift.core.enums import ExecutionMode
 
     ws = _get_workspace()
@@ -131,7 +135,10 @@ def _run_migrate(plan_id: str, db_url: str, mode: str, on_failure: str, event_bu
 
     exec_mode = ExecutionMode(mode)
 
-    with DatabaseConnection(db_url, autocommit=True) as db:
+    pool = PooledConnectionManager.get_pool(db_url)
+    with pool.connection() as conn:
+        db = DatabaseConnection(db_url, autocommit=True)
+        db._conn = conn
         executor = MigrationExecutor(db, event_bus=event_bus)
         execution = executor.execute(plan, mode=exec_mode, on_failure=on_failure)
 
@@ -141,7 +148,7 @@ def _run_migrate(plan_id: str, db_url: str, mode: str, on_failure: str, event_bu
 
 def _run_validate(db_url: str, phase: str, plan_id: str | None, pre_snapshot_id: str | None, event_bus) -> str:
     from odoo_shift.validation.engine import ValidationEngine
-    from odoo_shift.db.connection import DatabaseConnection
+    from odoo_shift.db.connection import PooledConnectionManager, DatabaseConnection
     from odoo_shift.core.enums import ValidationPhase
 
     ws = _get_workspace()
@@ -151,7 +158,10 @@ def _run_validate(db_url: str, phase: str, plan_id: str | None, pre_snapshot_id:
     plan = ws.get_plan(plan_id) if plan_id else None
     pre_snap = ws.get_snapshot(pre_snapshot_id) if pre_snapshot_id else None
 
-    with DatabaseConnection(db_url) as db:
+    pool = PooledConnectionManager.get_pool(db_url)
+    with pool.connection() as conn:
+        db = DatabaseConnection(db_url)
+        db._conn = conn
         if vphase == ValidationPhase.PRE:
             report = engine.run_pre_checks(db)
         else:
@@ -171,7 +181,7 @@ def _run_quick_analyze(
     event_bus,
 ) -> str:
     """Chain: snapshot source → snapshot target → analyze."""
-    from odoo_shift.db.connection import DatabaseConnection
+    from odoo_shift.db.connection import PooledConnectionManager, DatabaseConnection
     from odoo_shift.analysis.snapshot import capture_snapshot
     from odoo_shift.analysis.engine import AnalysisEngine
     from odoo_shift.core.enums import OdooVersion
@@ -181,7 +191,10 @@ def _run_quick_analyze(
     # Step 1: snapshot source
     event_bus.emit("info", "Step 1/3: Capturing source database snapshot...")
     src_ver = OdooVersion(source_version) if source_version else None
-    with DatabaseConnection(source_db_url) as db:
+    src_pool = PooledConnectionManager.get_pool(source_db_url)
+    with src_pool.connection() as conn:
+        db = DatabaseConnection(source_db_url)
+        db._conn = conn
         source_snap = capture_snapshot(db, version=src_ver, event_bus=event_bus)
     source_id = ws.save_snapshot(source_snap, label=source_label or "Source")
     event_bus.emit("info", f"Source snapshot saved: {source_id}")
@@ -189,7 +202,10 @@ def _run_quick_analyze(
     # Step 2: snapshot target
     event_bus.emit("info", "Step 2/3: Capturing target database snapshot...")
     tgt_ver = OdooVersion(target_version) if target_version else None
-    with DatabaseConnection(target_db_url) as db:
+    tgt_pool = PooledConnectionManager.get_pool(target_db_url)
+    with tgt_pool.connection() as conn:
+        db = DatabaseConnection(target_db_url)
+        db._conn = conn
         target_snap = capture_snapshot(db, version=tgt_ver, event_bus=event_bus)
     target_id = ws.save_snapshot(target_snap, label=target_label or "Target")
     event_bus.emit("info", f"Target snapshot saved: {target_id}")

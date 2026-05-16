@@ -2,9 +2,40 @@
 
 from __future__ import annotations
 
+import logging
+
 from odoo_shift.core.enums import CheckStatus, Severity, ValidationPhase
 from odoo_shift.core.models import ValidationCheck
 from odoo_shift.db.connection import DatabaseConnection
+
+logger = logging.getLogger(__name__)
+
+
+def _safe_query(db: DatabaseConnection, sql: str):
+    """Execute query within a savepoint to avoid corrupting transaction state."""
+    conn = db.conn
+    sp_name = "integrity_sp"
+    try:
+        conn.execute(f"SAVEPOINT {sp_name}")
+        cur = conn.execute(sql)
+        result = cur.fetchall() if cur.description else []
+        conn.execute(f"RELEASE SAVEPOINT {sp_name}")
+        return result
+    except Exception as exc:
+        logger.debug("Integrity check query failed (recovering): %s", exc)
+        try:
+            conn.execute(f"ROLLBACK TO SAVEPOINT {sp_name}")
+        except Exception:
+            pass
+        return None
+
+
+def _safe_scalar(db: DatabaseConnection, sql: str):
+    """Execute scalar query safely within a savepoint."""
+    result = _safe_query(db, sql)
+    if result is None or not result:
+        return None
+    return next(iter(result[0].values()))
 
 
 def check_sequence_consistency(db: DatabaseConnection) -> ValidationCheck:
@@ -30,13 +61,14 @@ def check_sequence_consistency(db: DatabaseConnection) -> ValidationCheck:
     for row in rows:
         seq_name = row["seq_name"]
         table_name = row["table_name"]
-        try:
-            seq_val = db.execute_scalar(f"SELECT last_value FROM \"{seq_name}\"")
-            max_id = db.execute_scalar(f'SELECT COALESCE(MAX(id), 0) FROM "{table_name}"')
-            if seq_val is not None and max_id is not None and seq_val < max_id:
-                issues.append(f"{table_name}: sequence {seq_name} ({seq_val}) < max id ({max_id})")
-        except Exception:
-            pass
+        seq_val = _safe_scalar(db, f'SELECT last_value FROM "{seq_name}"')
+        if seq_val is None:
+            continue
+        max_id = _safe_scalar(db, f'SELECT COALESCE(MAX(id), 0) FROM "{table_name}"')
+        if max_id is None:
+            continue
+        if seq_val < max_id:
+            issues.append(f"{table_name}: sequence {seq_name} ({seq_val}) < max id ({max_id})")
 
     if issues:
         check.status = CheckStatus.WARNING
@@ -69,14 +101,13 @@ def check_not_null_violations(db: DatabaseConnection) -> ValidationCheck:
     issues: list[str] = []
     for table, columns in critical_tables:
         for col in columns:
-            try:
-                result = db.execute(
-                    f'SELECT COUNT(*) AS cnt FROM "{table}" WHERE "{col}" IS NULL'
-                )
-                if result and result[0]["cnt"] > 0:
-                    issues.append(f"{table}.{col}: {result[0]['cnt']} NULL values")
-            except Exception:
-                pass
+            result = _safe_query(
+                db, f'SELECT COUNT(*) AS cnt FROM "{table}" WHERE "{col}" IS NULL'
+            )
+            if result is None:
+                continue
+            if result and result[0]["cnt"] > 0:
+                issues.append(f"{table}.{col}: {result[0]['cnt']} NULL values")
 
     if issues:
         check.status = CheckStatus.FAILED

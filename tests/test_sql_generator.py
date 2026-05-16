@@ -1,6 +1,7 @@
 """Tests for SQL generation."""
 
 from odoo_shift.planning.sql_generator import (
+    _escape_literal,
     sql_add_column,
     sql_alter_column_type,
     sql_create_index,
@@ -42,7 +43,7 @@ class TestSQLGenerator:
 
     def test_add_column(self):
         sql = sql_add_column("my_table", "new_col", "integer", nullable=True)
-        assert 'ADD COLUMN "new_col" integer' in sql
+        assert 'ADD COLUMN IF NOT EXISTS "new_col" integer' in sql
         assert "NOT NULL" not in sql
 
     def test_add_column_not_null(self):
@@ -101,3 +102,24 @@ class TestSQLGenerator:
     def test_vacuum(self):
         sql = sql_vacuum("my_table")
         assert "VACUUM ANALYZE" in sql
+
+    def test_escape_literal_basic(self):
+        assert _escape_literal("hello") == "hello"
+
+    def test_escape_literal_apostrophe(self):
+        assert _escape_literal("it's") == "it''s"
+
+    def test_escape_literal_in_xmlids(self):
+        sql = sql_update_xmlids("model.o'malley", "model.new")
+        assert "o''malley" in sql
+        assert "model.new" in sql
+
+    def test_escape_literal_in_ir_model(self):
+        sql = sql_update_ir_model("x.old'name", "x.new'name")
+        assert "old''name" in sql
+        assert "new''name" in sql
+
+    def test_if_table_exists_escapes_table_name(self):
+        sql = sql_add_column("tab'le", "col", "integer")
+        assert "tab''le" in sql
+        assert "information_schema" in sql

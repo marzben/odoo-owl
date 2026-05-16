@@ -1,18 +1,50 @@
 {% extends "base.html" %}
 {% block title %}Execution {{ execution_id }}{% endblock %}
+{% block head %}
+<style>
+  .log-line-ok { color: #6ee7b7; }
+  .log-line-fail { color: #fca5a5; }
+  .log-line-skip { color: #94a3b8; }
+  .log-line-sql { color: #a5b4fc; padding-left: 1rem; }
+  .log-line-error { color: #f87171; font-weight: 600; }
+  .log-line-retry { color: #fbbf24; }
+  .log-line-parallel { color: #a78bfa; }
+</style>
+{% endblock %}
 {% block content %}
 <div class="mb-6">
-  <a href="/executions" class="text-sm text-indigo-600 hover:text-indigo-800">&larr; Back to Executions</a>
-  <h1 class="text-2xl font-bold text-gray-900 mt-2">Execution: {{ execution_id }}</h1>
+  <a href="/executions" class="text-sm text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300">&larr; Back to Executions</a>
+  <h1 class="text-2xl font-bold text-gray-900 dark:text-white mt-2">Execution: {{ execution_id }}</h1>
 </div>
-<div id="exec-content" class="mb-6"><p class="text-gray-400">Loading...</p></div>
-<h2 class="text-lg font-semibold text-gray-900 mb-3">Logs</h2>
-<div id="log-container" class="log-container bg-slate-900 text-slate-200 text-sm p-4 rounded-xl max-h-[500px] overflow-y-auto border border-slate-700"></div>
+<div id="exec-content" class="mb-6"><div class="skeleton skeleton-card"></div></div>
+
+<!-- Error banner -->
+<div id="error-banner" class="hidden mb-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-4">
+  <p class="text-sm font-semibold text-red-700 dark:text-red-400">Execution failed</p>
+  <p id="error-message" class="text-sm text-red-600 dark:text-red-300 mt-1 font-mono"></p>
+</div>
+
+<!-- Operation summary -->
+<div id="ops-summary" class="hidden mb-4">
+  <div class="flex flex-wrap gap-3">
+    <div class="bg-gray-50 dark:bg-gray-800 rounded-lg px-4 py-2 text-sm border border-gray-200 dark:border-gray-700"><span class="text-gray-500 dark:text-gray-400">Total:</span> <strong id="ops-total" class="dark:text-white">-</strong></div>
+    <div class="bg-emerald-50 dark:bg-emerald-900/20 rounded-lg px-4 py-2 text-sm border border-emerald-200 dark:border-emerald-800"><span class="text-emerald-600 dark:text-emerald-400">Completed:</span> <strong id="ops-completed" class="text-emerald-700 dark:text-emerald-300">-</strong></div>
+    <div class="bg-red-50 dark:bg-red-900/20 rounded-lg px-4 py-2 text-sm border border-red-200 dark:border-red-800"><span class="text-red-600 dark:text-red-400">Failed:</span> <strong id="ops-failed" class="text-red-700 dark:text-red-300">-</strong></div>
+    <div class="bg-gray-50 dark:bg-gray-800 rounded-lg px-4 py-2 text-sm border border-gray-200 dark:border-gray-700"><span class="text-gray-500 dark:text-gray-400">Skipped:</span> <strong id="ops-skipped" class="dark:text-white">-</strong></div>
+    <div id="retries-badge" class="hidden bg-amber-50 dark:bg-amber-900/20 rounded-lg px-4 py-2 text-sm border border-amber-200 dark:border-amber-800"><span class="text-amber-600 dark:text-amber-400">Retries:</span> <strong id="ops-retries" class="text-amber-700 dark:text-amber-300">0</strong></div>
+  </div>
+</div>
+
+<h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-3">Logs</h2>
+<div id="log-container" class="log-container bg-slate-900 text-slate-200 text-sm p-4 rounded-xl max-h-[500px] overflow-y-auto border border-slate-700 font-mono"></div>
 {% endblock %}
 {% block scripts %}
 <script>
 const execId = '{{ execution_id }}';
-const statusBadge = { completed: 'bg-emerald-100 text-emerald-800', failed: 'bg-red-100 text-red-800', running: 'bg-blue-100 text-blue-800', pending: 'bg-gray-100 text-gray-600' };
+const statusBadge = { completed: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300', failed: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300', running: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300', pending: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300', rolled_back: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' };
+
+function esc(s) { if (!s) return ''; const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
 async function loadExec() {
   const resp = await fetch(`/api/executions/${execId}`);
   if (!resp.ok) { document.getElementById('exec-content').innerHTML = '<p class="text-red-500">Not found</p>'; return; }
@@ -20,18 +52,43 @@ async function loadExec() {
   const cls = statusBadge[data.status] || 'bg-gray-100 text-gray-600';
   document.getElementById('exec-content').innerHTML = `
     <div class="flex flex-wrap gap-3 mb-4">
-      <div class="bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500">Mode:</span> <strong>${data.mode}</strong></div>
-      <div class="bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500">Status:</span> <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${cls}">${data.status}</span></div>
-      <div class="bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500">Progress:</span> <strong>${data.progress_pct}%</strong></div>
+      <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500 dark:text-gray-400">Mode:</span> <strong class="dark:text-white">${esc(data.mode)}</strong></div>
+      <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500 dark:text-gray-400">Status:</span> <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${cls}">${esc(data.status)}</span></div>
+      <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500 dark:text-gray-400">Progress:</span> <strong class="dark:text-white">${data.progress_pct}%</strong></div>
+      ${data.started_at ? `<div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500 dark:text-gray-400">Started:</span> <strong class="dark:text-white">${esc(data.started_at)}</strong></div>` : ''}
     </div>
-    <div class="w-full bg-gray-200 rounded-full h-2.5"><div class="bg-indigo-600 h-2.5 rounded-full transition-all" style="width:${data.progress_pct}%"></div></div>`;
+    <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2.5"><div class="${data.status === 'failed' ? 'bg-red-500' : 'bg-indigo-600'} h-2.5 rounded-full transition-all" style="width:${data.progress_pct}%"></div></div>`;
+
+  // Error banner
+  if (data.error) {
+    document.getElementById('error-banner').classList.remove('hidden');
+    document.getElementById('error-message').textContent = data.error;
+  }
+
+  // Operation summary with retries
+  if (data.operations_total > 0) {
+    document.getElementById('ops-summary').classList.remove('hidden');
+    document.getElementById('ops-total').textContent = data.operations_total;
+    document.getElementById('ops-completed').textContent = data.operations_completed;
+    document.getElementById('ops-failed').textContent = data.operations_failed;
+    document.getElementById('ops-skipped').textContent = data.operations_skipped;
+  }
+
+  // Count total retries from results
+  if (data.results && data.results.length > 0) {
+    const totalRetries = data.results.reduce((sum, r) => sum + (r.retries || 0), 0);
+    if (totalRetries > 0) {
+      document.getElementById('retries-badge').classList.remove('hidden');
+      document.getElementById('ops-retries').textContent = totalRetries;
+    }
+  }
 
   if (data.status === 'running') {
     const source = new EventSource(`/api/executions/${execId}/stream`);
     const logEl = document.getElementById('log-container');
     source.onmessage = (event) => {
       const msg = JSON.parse(event.data);
-      if (msg.status === 'done') { source.close(); return; }
+      if (msg.status === 'done') { source.close(); loadExec(); return; }
       const line = document.createElement('div');
       line.className = 'py-0.5 border-b border-slate-800';
       line.textContent = msg.message;
@@ -40,8 +97,24 @@ async function loadExec() {
   } else {
     const logs = await (await fetch(`/api/executions/${execId}/logs`)).json();
     const logEl = document.getElementById('log-container');
-    if (logs.length === 0) { logEl.innerHTML = '<p class="text-slate-500">No logs available</p>'; }
-    else { logs.forEach(l => { const d = document.createElement('div'); d.className = 'py-0.5 border-b border-slate-800'; d.textContent = l; logEl.appendChild(d); }); }
+    if (logs.length === 0) {
+      logEl.innerHTML = '<p class="text-slate-500">No logs available</p>';
+    } else {
+      logs.forEach(l => {
+        const d = document.createElement('div');
+        d.className = 'py-0.5 border-b border-slate-800';
+        if (l.startsWith('[OK]')) d.className += ' log-line-ok';
+        else if (l.startsWith('[FAILED]')) d.className += ' log-line-fail';
+        else if (l.startsWith('[SKIP]')) d.className += ' log-line-skip';
+        else if (l.trimStart().startsWith('SQL:')) d.className += ' log-line-sql';
+        else if (l.startsWith('[ERROR]')) d.className += ' log-line-error';
+        else if (l.includes('retry') || l.includes('Retry')) d.className += ' log-line-retry';
+        else if (l.includes('parallel group') || l.includes('Parallel')) d.className += ' log-line-parallel';
+        d.textContent = l;
+        logEl.appendChild(d);
+      });
+      logEl.scrollTop = logEl.scrollHeight;
+    }
   }
 }
 loadExec();

@@ -52,6 +52,12 @@ async def startup() -> None:
     workspace_manager.initialize()
 
 
+@app.on_event("shutdown")
+async def shutdown() -> None:
+    from odoo_shift.db.connection import PooledConnectionManager
+    PooledConnectionManager.close_all_pools()
+
+
 # ── HTML page routes ──────────────────────────────────
 
 @app.get("/", response_class=HTMLResponse)

@@ -222,6 +222,7 @@ class MigrationPlanner:
             graph.add_operation(op)
 
         execution_order = graph.get_execution_order()
+        parallel_groups = graph.get_parallel_groups()
 
         # 8. Build plan
         plan = MigrationPlan(
@@ -230,6 +231,7 @@ class MigrationPlanner:
             target_version=diff.target_version,
             operations=all_ops,
             execution_order=execution_order,
+            parallel_groups=parallel_groups,
             total_operations=len(all_ops),
             destructive_operations=sum(1 for op in all_ops if op.destructive),
             requires_confirmation=sum(1 for op in all_ops if op.requires_confirmation),
