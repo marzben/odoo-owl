@@ -85,6 +85,15 @@ class OperationType(str, Enum):
     MIGRATE_TRANSLATIONS = "migrate_translations"
     VACUUM = "vacuum"
 
+    # Hybrid ORM-level operations
+    PYTHON_SCRIPT = "python_script"
+    RECOMPUTE_FIELD = "recompute_field"
+    UPDATE_SELECTION = "update_selection"
+    MIGRATE_VIEW = "migrate_view"
+    UPDATE_MENU = "update_menu"
+    UPDATE_SECURITY = "update_security"
+    RPC_CALL = "rpc_call"
+
 
 class MigrationPhase(str, Enum):
     """Phases of the migration process."""

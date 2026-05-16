@@ -28,6 +28,8 @@ from odoo_shift.core.models import (
 )
 from odoo_shift.utils.naming import model_to_table
 from odoo_shift.versioning.registry import VersionRegistry
+from odoo_shift.scripts.registry import ScriptRegistry
+from odoo_shift.scripts.base_script import BaseMigrationScript
 
 from .conflict_resolver import ConflictResolver
 from .dependency_graph import DependencyGraph
@@ -58,10 +60,12 @@ class MigrationPlanner:
         self,
         version_registry: VersionRegistry | None = None,
         event_bus: EventBus | None = None,
+        script_registry: ScriptRegistry | None = None,
     ) -> None:
         self.registry = version_registry or VersionRegistry()
         self.bus = event_bus or EventBus()
         self.conflict_resolver = ConflictResolver()
+        self.script_registry = script_registry or ScriptRegistry()
 
     def generate_plan(
         self, diff: SchemaDiff, source_tables: set[str] | None = None
@@ -190,7 +194,62 @@ class MigrationPlanner:
         except Exception as exc:
             logger.warning("Could not load version-specific operations: %s", exc)
 
-        # 4. Add post-migration cleanup operations
+        # 4. Add migration script operations from registry
+        self.script_registry.discover_builtins()
+        scripts = self.script_registry.get_scripts(diff.source_version, diff.target_version)
+        for script in scripts:
+            # Check each phase method for non-default implementation
+            for phase_name, mig_phase in [
+                ("pre_migrate", MigrationPhase.PRE_VALIDATION),
+                ("migrate", MigrationPhase.DATA_MIGRATION),
+                ("post_migrate", MigrationPhase.POST_MIGRATION),
+                ("end_migrate", MigrationPhase.POST_VALIDATION),
+            ]:
+                method = getattr(script, phase_name, None)
+                if method and method.__func__ is not getattr(BaseMigrationScript, phase_name):
+                    all_ops.append(MigrationOperation(
+                        id=f"script_{script.module}_{phase_name}",
+                        type=OperationType.PYTHON_SCRIPT,
+                        phase=mig_phase,
+                        description=f"Script {phase_name}: {script.module}",
+                        severity=Severity.INFO,
+                        sql="",
+                        metadata={
+                            "script_class": type(script),
+                            "phase": phase_name,
+                            "source_version": diff.source_version,
+                            "target_version": diff.target_version,
+                        },
+                    ))
+
+        # 4b. Add recompute operations for changed stored computed fields
+        for change in diff.computed_field_changes:
+            if change.needs_recompute:
+                all_ops.append(MigrationOperation(
+                    id=f"recompute_{change.model.replace('.', '_')}_{change.field}",
+                    type=OperationType.RECOMPUTE_FIELD,
+                    phase=MigrationPhase.POST_MIGRATION,
+                    description=f"Recompute {change.model}.{change.field}",
+                    severity=Severity.INFO,
+                    sql=f"-- Recompute {change.model}.{change.field} via RPC or SQL",
+                    model=change.model,
+                    field=change.field,
+                ))
+
+        # 4c. Add security update operations
+        for change in diff.security_changes:
+            if change.change_type == "added":
+                all_ops.append(MigrationOperation(
+                    id=f"security_{change.model.replace('.', '_')}_{change.xmlid or 'new'}",
+                    type=OperationType.UPDATE_SECURITY,
+                    phase=MigrationPhase.POST_MIGRATION,
+                    description=f"Security update: {change.details}",
+                    severity=Severity.INFO,
+                    sql=f"-- Security: {change.details}",
+                    model=change.model,
+                ))
+
+        # 5. Add post-migration cleanup operations
         renamed_tables = set()
         for op in all_ops:
             if op.type == OperationType.RENAME_TABLE and op.table:
@@ -207,16 +266,16 @@ class MigrationPlanner:
                 table=table,
             ))
 
-        # 5. Resolve conflicts
+        # 6. Resolve conflicts
         warnings = self.conflict_resolver.check_conflicts(all_ops)
         for w in warnings:
             logger.warning("Conflict: %s", w)
         all_ops = self.conflict_resolver.resolve(all_ops)
 
-        # 6. Add phase-based dependencies
+        # 7. Add phase-based dependencies
         all_ops = self._add_phase_dependencies(all_ops)
 
-        # 7. Build dependency graph and compute execution order
+        # 8. Build dependency graph and compute execution order
         graph = DependencyGraph()
         for op in all_ops:
             graph.add_operation(op)
@@ -224,7 +283,7 @@ class MigrationPlanner:
         execution_order = graph.get_execution_order()
         parallel_groups = graph.get_parallel_groups()
 
-        # 8. Build plan
+        # 9. Build plan
         plan = MigrationPlan(
             id=str(uuid.uuid4())[:8],
             source_version=diff.source_version,

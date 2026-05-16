@@ -1,18 +1,18 @@
 {% extends "base.html" %}
 {% block title %}Odoo Shift - Migration Plans{% endblock %}
 {% block content %}
-<div class="flex items-center justify-between mb-6">
+<div class="flex items-center justify-between mb-6 flex-wrap gap-4">
   <div>
-    <h1 class="text-2xl font-bold text-gray-900">Migration Plans</h1>
-    <p class="mt-1 text-sm text-gray-500">Generated migration plans with SQL operations</p>
+    <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Migration Plans</h1>
+    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Generated migration plans with SQL operations</p>
   </div>
   <form id="upload-plan" enctype="multipart/form-data" class="flex items-center gap-2">
-    <input type="file" name="file" accept=".json" class="text-sm text-gray-500 file:mr-2 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+    <input type="file" name="file" accept=".json" class="text-sm text-gray-500 dark:text-gray-400 file:mr-2 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-indigo-50 dark:file:bg-indigo-900/30 file:text-indigo-700 dark:file:text-indigo-300 hover:file:bg-indigo-100 dark:hover:file:bg-indigo-900/50">
     <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-lg text-sm transition shadow-sm">Upload</button>
   </form>
 </div>
-<div id="plans-list" class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-  <div class="p-8 text-center text-gray-400"><p>Loading...</p></div>
+<div id="plans-list" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+  <div class="p-8 text-center"><div class="skeleton skeleton-card mx-auto" style="max-width:400px;height:80px;"></div></div>
 </div>
 {% endblock %}
 {% block scripts %}
@@ -22,18 +22,20 @@ async function load() {
     const data = await (await fetch('/api/plans/')).json();
     const el = document.getElementById('plans-list');
     if (data.length === 0) {
-      el.innerHTML = '<div class="p-12 text-center"><p class="text-gray-400">No plans yet.</p></div>';
+      el.innerHTML = '<div class="p-12 text-center"><p class="text-gray-400 dark:text-gray-500">No plans yet.</p><p class="text-sm text-gray-400 dark:text-gray-500 mt-1">Generate a plan from an analysis on the dashboard.</p></div>';
     } else {
-      el.innerHTML = `<table class="min-w-full divide-y divide-gray-200">
-        <thead class="bg-gray-50"><tr><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">ID</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Source</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Target</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Operations</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Destructive</th></tr></thead>
-        <tbody class="bg-white divide-y divide-gray-100">${data.map(p => `<tr class="hover:bg-gray-50 transition"><td class="px-6 py-3 text-sm"><a href="/plan/${p.id}" class="text-indigo-600 hover:text-indigo-800 font-medium">${p.id}</a></td><td class="px-6 py-3 text-sm text-gray-700">${p.source_version}</td><td class="px-6 py-3 text-sm text-gray-700">${p.target_version}</td><td class="px-6 py-3 text-sm"><span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-violet-100 text-violet-800">${p.total_operations}</span></td><td class="px-6 py-3 text-sm">${p.destructive_operations > 0 ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">${p.destructive_operations}</span>` : '<span class="text-gray-400">0</span>'}</td></tr>`).join('')}</tbody></table>`;
+      el.innerHTML = `<table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+        <thead class="bg-gray-50 dark:bg-gray-900"><tr><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">ID</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Source</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Target</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Operations</th><th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Destructive</th></tr></thead>
+        <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-100 dark:divide-gray-700">${data.map(p => `<tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition"><td class="px-6 py-3 text-sm"><a href="/plan/${p.id}" class="text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 font-medium">${p.id}</a></td><td class="px-6 py-3 text-sm"><span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300">${p.source_version}</span></td><td class="px-6 py-3 text-sm"><span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-300">${p.target_version}</span></td><td class="px-6 py-3 text-sm"><span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-violet-100 dark:bg-violet-900/40 text-violet-800 dark:text-violet-300">${p.total_operations}</span></td><td class="px-6 py-3 text-sm">${p.destructive_operations > 0 ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300">${p.destructive_operations}</span>` : '<span class="text-gray-400 dark:text-gray-500">0</span>'}</td></tr>`).join('')}</tbody></table>`;
     }
-  } catch (e) { document.getElementById('plans-list').innerHTML = '<div class="p-8 text-center text-red-500">Failed to load</div>'; }
+  } catch (e) { document.getElementById('plans-list').innerHTML = '<div class="p-8 text-center text-red-500 dark:text-red-400">Failed to load</div>'; }
 }
 document.getElementById('upload-plan').addEventListener('submit', async (e) => {
   e.preventDefault();
+  const btn = e.target.querySelector('button');
+  setButtonLoading(btn, true, 'Uploading...');
   const resp = await fetch('/api/plans/upload', { method: 'POST', body: new FormData(e.target) });
-  if (resp.ok) { location.reload(); } else { showToast('Upload failed', 'error'); }
+  if (resp.ok) { showToast('Plan uploaded', 'success'); location.reload(); } else { showToast('Upload failed', 'error'); setButtonLoading(btn, false); }
 });
 load();
 </script>

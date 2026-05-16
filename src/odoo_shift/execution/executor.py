@@ -30,6 +30,7 @@ from odoo_shift.db.connection import DatabaseConnection
 
 from .checkpoint import CheckpointManager
 from .progress import ProgressReporter
+from .rpc_bridge import OdooRpcBridge
 from .transaction import TransactionManager
 
 # PostgreSQL error codes for transient failures that are safe to retry
@@ -61,6 +62,7 @@ class MigrationExecutor:
         enable_checkpoints: bool = True,
         max_retries: int = 5,
         retry_base_delay_ms: int = 100,
+        rpc_bridge: OdooRpcBridge | None = None,
     ) -> None:
         self.db = db
         self.bus = event_bus or EventBus()
@@ -69,6 +71,7 @@ class MigrationExecutor:
         self.enable_checkpoints = enable_checkpoints
         self.max_retries = max_retries
         self.retry_base_delay_ms = retry_base_delay_ms
+        self.rpc_bridge = rpc_bridge
 
     def execute(
         self,
@@ -422,6 +425,14 @@ class MigrationExecutor:
             sql_executed=op.sql,
         )
 
+        # Handle hybrid operation types
+        if op.type == OperationType.PYTHON_SCRIPT:
+            return self._execute_script(conn, op, result, checkpoint, execution_id, start_time)
+        elif op.type == OperationType.RPC_CALL:
+            return self._execute_rpc(op, result, checkpoint, execution_id, start_time)
+        elif op.type == OperationType.RECOMPUTE_FIELD:
+            return self._execute_recompute(conn, op, result, checkpoint, execution_id, start_time)
+
         last_exc: Exception | None = None
         for attempt in range(self.max_retries + 1):
             try:
@@ -476,6 +487,136 @@ class MigrationExecutor:
             )
 
         self.progress.report_operation_failed(result)
+        return result
+
+    def _execute_script(
+        self,
+        conn: psycopg.Connection,
+        op: MigrationOperation,
+        result: OperationResult,
+        checkpoint: CheckpointManager | None,
+        execution_id: str,
+        start_time: float,
+    ) -> OperationResult:
+        """Execute a Python migration script."""
+        from odoo_shift.scripts.env import MigrationEnv
+        from odoo_shift.core.enums import OdooVersion
+
+        try:
+            script_cls = op.metadata.get("script_class")
+            phase = op.metadata.get("phase", "migrate")
+
+            if script_cls is None:
+                raise RuntimeError("No script_class in operation metadata")
+
+            source_version = op.metadata.get("source_version", OdooVersion.V15)
+            target_version = op.metadata.get("target_version", OdooVersion.V16)
+
+            env = MigrationEnv(conn, source_version, target_version, self.rpc_bridge)
+            script = script_cls()
+            getattr(script, phase)(env)
+
+            result.status = OperationStatus.SUCCESS
+            result.completed_at = datetime.now(timezone.utc)
+            result.duration_ms = (time.monotonic() - start_time) * 1000
+
+            if checkpoint:
+                checkpoint.record_operation(execution_id, op.id, OperationStatus.SUCCESS)
+            self.progress.report_operation_complete(result)
+        except Exception as exc:
+            result.status = OperationStatus.FAILED
+            result.error = str(exc)
+            result.completed_at = datetime.now(timezone.utc)
+            result.duration_ms = (time.monotonic() - start_time) * 1000
+            if checkpoint:
+                checkpoint.record_operation(execution_id, op.id, OperationStatus.FAILED, str(exc))
+            self.progress.report_operation_failed(result)
+
+        return result
+
+    def _execute_rpc(
+        self,
+        op: MigrationOperation,
+        result: OperationResult,
+        checkpoint: CheckpointManager | None,
+        execution_id: str,
+        start_time: float,
+    ) -> OperationResult:
+        """Execute an operation via RPC to a running Odoo instance."""
+        try:
+            if not self.rpc_bridge or not self.rpc_bridge.is_connected:
+                raise RuntimeError("RPC bridge not configured or not connected")
+
+            model = op.metadata.get("model", "")
+            method = op.metadata.get("method", "")
+            args = op.metadata.get("args", [])
+            kwargs = op.metadata.get("kwargs", {})
+
+            self.rpc_bridge.execute(model, method, *args, **kwargs)
+
+            result.status = OperationStatus.SUCCESS
+            result.completed_at = datetime.now(timezone.utc)
+            result.duration_ms = (time.monotonic() - start_time) * 1000
+
+            if checkpoint:
+                checkpoint.record_operation(execution_id, op.id, OperationStatus.SUCCESS)
+            self.progress.report_operation_complete(result)
+        except Exception as exc:
+            result.status = OperationStatus.FAILED
+            result.error = str(exc)
+            result.completed_at = datetime.now(timezone.utc)
+            result.duration_ms = (time.monotonic() - start_time) * 1000
+            if checkpoint:
+                checkpoint.record_operation(execution_id, op.id, OperationStatus.FAILED, str(exc))
+            self.progress.report_operation_failed(result)
+
+        return result
+
+    def _execute_recompute(
+        self,
+        conn: psycopg.Connection,
+        op: MigrationOperation,
+        result: OperationResult,
+        checkpoint: CheckpointManager | None,
+        execution_id: str,
+        start_time: float,
+    ) -> OperationResult:
+        """Recompute a stored field via RPC (if available) or SQL fallback."""
+        try:
+            model = op.model or op.metadata.get("model", "")
+            field = op.field or op.metadata.get("field", "")
+
+            if self.rpc_bridge and self.rpc_bridge.is_connected:
+                self.rpc_bridge.recompute_fields(model, [field])
+            elif op.sql and op.sql.strip() and not op.sql.startswith("--"):
+                conn.execute(op.sql)
+            else:
+                logger.warning(
+                    "No RPC bridge and no SQL fallback for recompute %s.%s, skipping",
+                    model, field,
+                )
+                result.status = OperationStatus.SKIPPED
+                result.completed_at = datetime.now(timezone.utc)
+                result.duration_ms = (time.monotonic() - start_time) * 1000
+                self.progress.report_operation_complete(result)
+                return result
+
+            result.status = OperationStatus.SUCCESS
+            result.completed_at = datetime.now(timezone.utc)
+            result.duration_ms = (time.monotonic() - start_time) * 1000
+
+            if checkpoint:
+                checkpoint.record_operation(execution_id, op.id, OperationStatus.SUCCESS)
+            self.progress.report_operation_complete(result)
+        except Exception as exc:
+            result.status = OperationStatus.FAILED
+            result.error = str(exc)
+            result.completed_at = datetime.now(timezone.utc)
+            result.duration_ms = (time.monotonic() - start_time) * 1000
+            if checkpoint:
+                checkpoint.record_operation(execution_id, op.id, OperationStatus.FAILED, str(exc))
+            self.progress.report_operation_failed(result)
+
         return result
 
     def _execute_explain(

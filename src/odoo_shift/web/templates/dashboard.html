@@ -3,11 +3,121 @@
 {% block content %}
 <div class="mb-8">
   <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Migration Dashboard</h1>
-  <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Complete 5-step pipeline: Snapshot, Analyze, Plan, Migrate, Validate</p>
+  <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Snapshot, Analyze, Plan, Validate, Migrate</p>
 </div>
 
-<!-- Pipeline stepper -->
-<div class="mb-8 hidden sm:block">
+<!-- ── Quick Analyze (Hero) ─────────── -->
+<div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden mb-8">
+  <div class="bg-gradient-to-r from-indigo-600 to-sky-600 px-6 py-4 flex items-center gap-3">
+    <span class="flex items-center justify-center w-8 h-8 rounded-full bg-white/20 text-white text-sm font-bold">&#9889;</span>
+    <div>
+      <h2 class="font-semibold text-white text-lg">Quick Analyze</h2>
+      <p class="text-indigo-100 text-sm">Snapshot both databases and run the analysis in one step</p>
+    </div>
+  </div>
+  <div class="p-6">
+    <form id="form-quick-analyze" class="space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Source DB -->
+        <div class="space-y-3">
+          <h3 class="text-sm font-semibold text-indigo-700 dark:text-indigo-400 flex items-center gap-2">
+            <span class="w-5 h-5 rounded-full bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 flex items-center justify-center text-xs font-bold">S</span>
+            Source Database <span class="text-gray-400 dark:text-gray-500 font-normal">(current version)</span>
+          </h3>
+          <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Label</label>
+            <input type="text" name="source_label" placeholder="e.g. Production Odoo 16" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
+          <div class="db-connect" data-group="qa-src">
+            <div class="inline-flex rounded-lg border border-gray-200 dark:border-gray-600 mb-2 text-sm overflow-hidden">
+              <button type="button" data-mode="fields" class="db-tab px-3 py-1 font-medium bg-indigo-600 text-white text-xs">Fields</button>
+              <button type="button" data-mode="url" class="db-tab px-3 py-1 font-medium text-gray-500 hover:text-gray-700 bg-white dark:bg-gray-700 dark:text-gray-300 text-xs">URL</button>
+            </div>
+            <div class="db-mode active" data-mode="fields">
+              <div class="bg-gray-50 dark:bg-gray-900/50 rounded-lg border border-gray-200 dark:border-gray-600 p-3 space-y-2">
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Host</label><input type="text" name="_src_db_host" placeholder="192.168.1.50" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-1.5"></div>
+                  <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Port</label><input type="number" name="_src_db_port" value="5432" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-1.5"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">User</label><input type="text" name="_src_db_user" placeholder="odoo" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-1.5"></div>
+                  <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Password</label><input type="password" name="_src_db_password" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-1.5"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Database</label><input type="text" name="_src_db_name" placeholder="odoo16" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-1.5"></div>
+                  <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">SSL</label>
+                    <select name="_src_db_sslmode" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-1.5">
+                      <option value="">Default</option><option value="disable">Disable</option><option value="require">Require</option>
+                    </select></div>
+                </div>
+              </div>
+            </div>
+            <div class="db-mode hidden" data-mode="url">
+              <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Connection URL</label><input type="text" name="_src_db_raw_url" placeholder="postgresql://user:pass@host:5432/db" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-1.5"></div>
+            </div>
+          </div>
+          <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Odoo Version</label>
+            <select name="source_version" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-1.5">
+              <option value="">Auto-detect</option>
+              <option value="12.0">12.0</option><option value="13.0">13.0</option><option value="14.0">14.0</option><option value="15.0">15.0</option><option value="16.0">16.0</option><option value="17.0">17.0</option><option value="18.0">18.0</option><option value="19.0">19.0</option>
+            </select></div>
+        </div>
+        <!-- Target DB -->
+        <div class="space-y-3">
+          <h3 class="text-sm font-semibold text-sky-700 dark:text-sky-400 flex items-center gap-2">
+            <span class="w-5 h-5 rounded-full bg-sky-100 dark:bg-sky-900/40 text-sky-600 dark:text-sky-300 flex items-center justify-center text-xs font-bold">T</span>
+            Target Database <span class="text-gray-400 dark:text-gray-500 font-normal">(version to migrate to)</span>
+          </h3>
+          <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Label</label>
+            <input type="text" name="target_label" placeholder="e.g. Test Odoo 17" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-sky-500 focus:ring-sky-500 border px-3 py-2"></div>
+          <div class="db-connect" data-group="qa-tgt">
+            <div class="inline-flex rounded-lg border border-gray-200 dark:border-gray-600 mb-2 text-sm overflow-hidden">
+              <button type="button" data-mode="fields" class="db-tab px-3 py-1 font-medium bg-sky-600 text-white text-xs">Fields</button>
+              <button type="button" data-mode="url" class="db-tab px-3 py-1 font-medium text-gray-500 hover:text-gray-700 bg-white dark:bg-gray-700 dark:text-gray-300 text-xs">URL</button>
+            </div>
+            <div class="db-mode active" data-mode="fields">
+              <div class="bg-gray-50 dark:bg-gray-900/50 rounded-lg border border-gray-200 dark:border-gray-600 p-3 space-y-2">
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Host</label><input type="text" name="_tgt_db_host" placeholder="192.168.1.51" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-sky-500 focus:ring-sky-500 border px-3 py-1.5"></div>
+                  <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Port</label><input type="number" name="_tgt_db_port" value="5432" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-sky-500 focus:ring-sky-500 border px-3 py-1.5"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">User</label><input type="text" name="_tgt_db_user" placeholder="odoo" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-sky-500 focus:ring-sky-500 border px-3 py-1.5"></div>
+                  <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Password</label><input type="password" name="_tgt_db_password" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-sky-500 focus:ring-sky-500 border px-3 py-1.5"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Database</label><input type="text" name="_tgt_db_name" placeholder="odoo17" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-sky-500 focus:ring-sky-500 border px-3 py-1.5"></div>
+                  <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">SSL</label>
+                    <select name="_tgt_db_sslmode" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-sky-500 focus:ring-sky-500 border px-3 py-1.5">
+                      <option value="">Default</option><option value="disable">Disable</option><option value="require">Require</option>
+                    </select></div>
+                </div>
+              </div>
+            </div>
+            <div class="db-mode hidden" data-mode="url">
+              <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Connection URL</label><input type="text" name="_tgt_db_raw_url" placeholder="postgresql://user:pass@host:5432/db" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-sky-500 focus:ring-sky-500 border px-3 py-1.5"></div>
+            </div>
+          </div>
+          <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Odoo Version</label>
+            <select name="target_version" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-sky-500 focus:ring-sky-500 border px-3 py-1.5">
+              <option value="">Auto-detect</option>
+              <option value="12.0">12.0</option><option value="13.0">13.0</option><option value="14.0">14.0</option><option value="15.0">15.0</option><option value="16.0">16.0</option><option value="17.0">17.0</option><option value="18.0">18.0</option><option value="19.0">19.0</option>
+            </select></div>
+        </div>
+      </div>
+      <button type="submit" class="w-full bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white font-semibold py-3 px-4 rounded-lg text-sm transition shadow-md">Snapshot Both + Analyze</button>
+    </form>
+  </div>
+</div>
+
+<!-- ── Recent Activity ──────────────── -->
+<div class="mb-8">
+  <h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-3">Recent Activity</h2>
+  <div id="recent-activity" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+    <div class="p-6 text-center"><div class="skeleton mx-auto" style="max-width:400px;height:60px;"></div></div>
+  </div>
+</div>
+
+<!-- ── Pipeline Stepper ─────────────── -->
+<div class="mb-6 hidden sm:block">
   <div class="flex items-center justify-between max-w-3xl mx-auto">
     <div class="flex flex-col items-center gap-1">
       <span class="flex items-center justify-center w-9 h-9 rounded-full bg-indigo-600 text-white text-sm font-bold shadow-md">1</span>
@@ -25,326 +135,255 @@
     </div>
     <div class="flex-1 h-0.5 bg-gray-300 dark:bg-gray-600 mx-2"></div>
     <div class="flex flex-col items-center gap-1">
-      <span class="flex items-center justify-center w-9 h-9 rounded-full bg-amber-600 text-white text-sm font-bold shadow-md">4</span>
-      <span class="text-xs font-medium text-gray-600 dark:text-gray-400">Migrate</span>
+      <span class="flex items-center justify-center w-9 h-9 rounded-full bg-emerald-600 text-white text-sm font-bold shadow-md">4</span>
+      <span class="text-xs font-medium text-gray-600 dark:text-gray-400">Validate</span>
     </div>
     <div class="flex-1 h-0.5 bg-gray-300 dark:bg-gray-600 mx-2"></div>
     <div class="flex flex-col items-center gap-1">
-      <span class="flex items-center justify-center w-9 h-9 rounded-full bg-emerald-600 text-white text-sm font-bold shadow-md">5</span>
-      <span class="text-xs font-medium text-gray-600 dark:text-gray-400">Validate</span>
+      <span class="flex items-center justify-center w-9 h-9 rounded-full bg-amber-600 text-white text-sm font-bold shadow-md">5</span>
+      <span class="text-xs font-medium text-gray-600 dark:text-gray-400">Migrate</span>
     </div>
   </div>
 </div>
 
-<div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+<!-- ── Step-by-step accordion ─────── -->
+<div class="mb-8">
+  <button id="steps-toggle" type="button" class="w-full flex items-center justify-between bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 px-5 py-3 text-left hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
+    <span class="flex items-center gap-2">
+      <span class="text-sm font-semibold text-gray-900 dark:text-white">Step-by-step Pipeline</span>
+      <span class="text-xs text-gray-400 dark:text-gray-500">Run individual pipeline steps</span>
+    </span>
+    <svg id="steps-chevron" class="w-5 h-5 text-gray-400 dark:text-gray-500 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+  </button>
+  <div id="steps-content" class="hidden mt-4">
+    <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
 
-  <!-- ── 1. Snapshot ──────────────── -->
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
-    <div class="bg-indigo-50 dark:bg-indigo-900/30 px-5 py-3 border-b border-indigo-100 dark:border-indigo-800 flex items-center gap-3">
-      <span class="flex items-center justify-center w-7 h-7 rounded-full bg-indigo-600 text-white text-xs font-bold">1</span>
-      <h2 class="font-semibold text-gray-900">Snapshot</h2>
-    </div>
-    <div class="p-5">
-      <p class="text-sm text-gray-500 mb-4">Capture a single database schema snapshot</p>
-      <form id="form-snapshot" class="space-y-4">
-        <div><label class="block text-xs font-medium text-gray-600 mb-1">Label <span class="text-gray-400 font-normal">(helps identify this snapshot later)</span></label>
-          <input type="text" name="label" placeholder="e.g. Production Odoo 16" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
-        <div class="db-connect" data-group="snap">
-          <div class="inline-flex rounded-lg border border-gray-200 mb-3 text-sm overflow-hidden">
-            <button type="button" data-mode="fields" class="db-tab px-4 py-1.5 font-medium bg-indigo-600 text-white">Fields</button>
-            <button type="button" data-mode="url" class="db-tab px-4 py-1.5 font-medium text-gray-500 hover:text-gray-700 bg-white">URL</button>
-          </div>
-          <div class="db-mode active" data-mode="fields">
-            <div class="bg-gray-50 rounded-lg border border-gray-200 p-4 space-y-3">
-              <div class="grid grid-cols-2 gap-3">
-                <div><label class="block text-xs font-medium text-gray-600 mb-1">Host</label><input type="text" name="_db_host" placeholder="192.168.1.50" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
-                <div><label class="block text-xs font-medium text-gray-600 mb-1">Port</label><input type="number" name="_db_port" value="5432" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
-              </div>
-              <div class="grid grid-cols-2 gap-3">
-                <div><label class="block text-xs font-medium text-gray-600 mb-1">User</label><input type="text" name="_db_user" placeholder="odoo" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
-                <div><label class="block text-xs font-medium text-gray-600 mb-1">Password</label><input type="password" name="_db_password" placeholder="" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
-              </div>
-              <div class="grid grid-cols-2 gap-3">
-                <div><label class="block text-xs font-medium text-gray-600 mb-1">Database</label><input type="text" name="_db_name" placeholder="odoo16" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
-                <div><label class="block text-xs font-medium text-gray-600 mb-1">SSL Mode</label>
-                  <select name="_db_sslmode" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2">
-                    <option value="">Default</option><option value="disable">Disable</option><option value="require">Require</option><option value="verify-ca">Verify CA</option><option value="verify-full">Verify Full</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="db-mode hidden" data-mode="url">
-            <div><label class="block text-xs font-medium text-gray-600 mb-1">Connection URL</label><input type="text" name="_db_raw_url" placeholder="postgresql://user:pass@host:5432/db?sslmode=require" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
-          </div>
+      <!-- ── 1. Snapshot ──────────────── -->
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div class="bg-indigo-50 dark:bg-indigo-900/30 px-5 py-3 border-b border-indigo-100 dark:border-indigo-800 flex items-center gap-3">
+          <span class="flex items-center justify-center w-7 h-7 rounded-full bg-indigo-600 text-white text-xs font-bold">1</span>
+          <h2 class="font-semibold text-gray-900 dark:text-white">Snapshot</h2>
         </div>
-        <div><label class="block text-xs font-medium text-gray-600 mb-1">Odoo Version</label>
-          <select name="version" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2">
-            <option value="">Auto-detect</option>
-            <option value="12.0">12.0</option><option value="13.0">13.0</option><option value="14.0">14.0</option><option value="15.0">15.0</option><option value="16.0">16.0</option><option value="17.0">17.0</option><option value="18.0">18.0</option><option value="19.0">19.0</option>
-          </select>
-        </div>
-        <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 px-4 rounded-lg text-sm transition shadow-sm">Capture Snapshot</button>
-      </form>
-    </div>
-  </div>
-
-  <!-- ── 1b. Quick Analyze ─────────── -->
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden lg:col-span-2 xl:col-span-3">
-    <div class="bg-gradient-to-r from-sky-50 to-indigo-50 dark:from-sky-900/30 dark:to-indigo-900/30 px-5 py-3 border-b border-sky-100 dark:border-sky-800 flex items-center gap-3">
-      <span class="flex items-center justify-center w-7 h-7 rounded-full bg-gradient-to-br from-indigo-600 to-sky-600 text-white text-xs font-bold">&#9889;</span>
-      <h2 class="font-semibold text-gray-900">Quick Analyze</h2>
-      <span class="text-xs bg-sky-100 text-sky-700 px-2 py-0.5 rounded-full font-medium">Snapshot + Snapshot + Analyze in one step</span>
-    </div>
-    <div class="p-5">
-      <p class="text-sm text-gray-500 mb-4">Provide both database connections and let Odoo Shift capture both snapshots then run the analysis automatically.</p>
-      <form id="form-quick-analyze" class="space-y-4">
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <!-- Source DB -->
-          <div class="space-y-3">
-            <h3 class="text-sm font-semibold text-indigo-700 flex items-center gap-2">
-              <span class="w-5 h-5 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-bold">S</span>
-              Source Database <span class="text-gray-400 font-normal">(current version)</span>
-            </h3>
-            <div><label class="block text-xs font-medium text-gray-600 mb-1">Label</label>
-              <input type="text" name="source_label" placeholder="e.g. Production Odoo 16" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
-            <div class="db-connect" data-group="qa-src">
-              <div class="inline-flex rounded-lg border border-gray-200 mb-2 text-sm overflow-hidden">
-                <button type="button" data-mode="fields" class="db-tab px-3 py-1 font-medium bg-indigo-600 text-white text-xs">Fields</button>
-                <button type="button" data-mode="url" class="db-tab px-3 py-1 font-medium text-gray-500 hover:text-gray-700 bg-white text-xs">URL</button>
+        <div class="p-5">
+          <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Capture a single database schema snapshot</p>
+          <form id="form-snapshot" class="space-y-4">
+            <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Label</label>
+              <input type="text" name="label" placeholder="e.g. Production Odoo 16" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
+            <div class="db-connect" data-group="snap">
+              <div class="inline-flex rounded-lg border border-gray-200 dark:border-gray-600 mb-3 text-sm overflow-hidden">
+                <button type="button" data-mode="fields" class="db-tab px-4 py-1.5 font-medium bg-indigo-600 text-white">Fields</button>
+                <button type="button" data-mode="url" class="db-tab px-4 py-1.5 font-medium text-gray-500 hover:text-gray-700 bg-white dark:bg-gray-700 dark:text-gray-300">URL</button>
               </div>
               <div class="db-mode active" data-mode="fields">
-                <div class="bg-gray-50 rounded-lg border border-gray-200 p-3 space-y-2">
-                  <div class="grid grid-cols-2 gap-2">
-                    <div><label class="block text-xs font-medium text-gray-600 mb-1">Host</label><input type="text" name="_src_db_host" placeholder="192.168.1.50" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-1.5"></div>
-                    <div><label class="block text-xs font-medium text-gray-600 mb-1">Port</label><input type="number" name="_src_db_port" value="5432" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-1.5"></div>
+                <div class="bg-gray-50 dark:bg-gray-900/50 rounded-lg border border-gray-200 dark:border-gray-600 p-4 space-y-3">
+                  <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Host</label><input type="text" name="_db_host" placeholder="192.168.1.50" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
+                    <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Port</label><input type="number" name="_db_port" value="5432" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
                   </div>
-                  <div class="grid grid-cols-2 gap-2">
-                    <div><label class="block text-xs font-medium text-gray-600 mb-1">User</label><input type="text" name="_src_db_user" placeholder="odoo" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-1.5"></div>
-                    <div><label class="block text-xs font-medium text-gray-600 mb-1">Password</label><input type="password" name="_src_db_password" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-1.5"></div>
+                  <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">User</label><input type="text" name="_db_user" placeholder="odoo" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
+                    <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Password</label><input type="password" name="_db_password" placeholder="" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
                   </div>
-                  <div class="grid grid-cols-2 gap-2">
-                    <div><label class="block text-xs font-medium text-gray-600 mb-1">Database</label><input type="text" name="_src_db_name" placeholder="odoo16" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-1.5"></div>
-                    <div><label class="block text-xs font-medium text-gray-600 mb-1">SSL</label>
-                      <select name="_src_db_sslmode" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-1.5">
-                        <option value="">Default</option><option value="disable">Disable</option><option value="require">Require</option>
+                  <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Database</label><input type="text" name="_db_name" placeholder="odoo16" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
+                    <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">SSL Mode</label>
+                      <select name="_db_sslmode" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2">
+                        <option value="">Default</option><option value="disable">Disable</option><option value="require">Require</option><option value="verify-ca">Verify CA</option><option value="verify-full">Verify Full</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="db-mode hidden" data-mode="url">
+                <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Connection URL</label><input type="text" name="_db_raw_url" placeholder="postgresql://user:pass@host:5432/db?sslmode=require" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
+              </div>
+            </div>
+            <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Odoo Version</label>
+              <select name="version" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2">
+                <option value="">Auto-detect</option>
+                <option value="12.0">12.0</option><option value="13.0">13.0</option><option value="14.0">14.0</option><option value="15.0">15.0</option><option value="16.0">16.0</option><option value="17.0">17.0</option><option value="18.0">18.0</option><option value="19.0">19.0</option>
+              </select>
+            </div>
+            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 px-4 rounded-lg text-sm transition shadow-sm">Capture Snapshot</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- ── 2. Analyze ───────────────── -->
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div class="bg-sky-50 dark:bg-sky-900/30 px-5 py-3 border-b border-sky-100 dark:border-sky-800 flex items-center gap-3">
+          <span class="flex items-center justify-center w-7 h-7 rounded-full bg-sky-600 text-white text-xs font-bold">2</span>
+          <h2 class="font-semibold text-gray-900 dark:text-white">Analyze</h2>
+        </div>
+        <div class="p-5">
+          <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Compare two snapshots to detect schema changes</p>
+          <form id="form-analyze" class="space-y-4">
+            <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Source Snapshot</label>
+              <select name="source_snapshot_id" id="sel-source-snap" required class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"><option value="">Loading...</option></select></div>
+            <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Target Snapshot</label>
+              <select name="target_snapshot_id" id="sel-target-snap" required class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"><option value="">Loading...</option></select></div>
+            <button type="submit" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-medium py-2.5 px-4 rounded-lg text-sm transition shadow-sm">Run Analysis</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- ── 3. Plan ──────────────────── -->
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div class="bg-violet-50 dark:bg-violet-900/30 px-5 py-3 border-b border-violet-100 dark:border-violet-800 flex items-center gap-3">
+          <span class="flex items-center justify-center w-7 h-7 rounded-full bg-violet-600 text-white text-xs font-bold">3</span>
+          <h2 class="font-semibold text-gray-900 dark:text-white">Plan</h2>
+        </div>
+        <div class="p-5">
+          <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Generate SQL migration operations from an analysis</p>
+          <form id="form-plan" class="space-y-4">
+            <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Analysis</label>
+              <select name="analysis_id" id="sel-analysis" required class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"><option value="">Loading...</option></select></div>
+            <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Source Snapshot <span class="text-gray-400 dark:text-gray-500 font-normal">(optional)</span></label>
+              <select name="source_snapshot_id" id="sel-plan-snap" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"><option value="">None</option></select></div>
+            <button type="submit" class="w-full bg-violet-600 hover:bg-violet-700 text-white font-medium py-2.5 px-4 rounded-lg text-sm transition shadow-sm">Generate Plan</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- ── 4. Validate ──────────────── -->
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div class="bg-emerald-50 dark:bg-emerald-900/30 px-5 py-3 border-b border-emerald-100 dark:border-emerald-800 flex items-center gap-3">
+          <span class="flex items-center justify-center w-7 h-7 rounded-full bg-emerald-600 text-white text-xs font-bold">4</span>
+          <h2 class="font-semibold text-gray-900 dark:text-white">Validate</h2>
+          <span class="text-xs bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full font-medium">Pre or Post</span>
+        </div>
+        <div class="p-5">
+          <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Run pre-migration checks before executing, or post-migration checks after</p>
+          <form id="form-validate" class="space-y-4">
+            <div class="db-connect" data-group="val">
+              <div class="inline-flex rounded-lg border border-gray-200 dark:border-gray-600 mb-3 text-sm overflow-hidden">
+                <button type="button" data-mode="fields" class="db-tab px-4 py-1.5 font-medium bg-indigo-600 text-white">Fields</button>
+                <button type="button" data-mode="url" class="db-tab px-4 py-1.5 font-medium text-gray-500 hover:text-gray-700 bg-white dark:bg-gray-700 dark:text-gray-300">URL</button>
+              </div>
+              <div class="db-mode active" data-mode="fields">
+                <div class="bg-gray-50 dark:bg-gray-900/50 rounded-lg border border-gray-200 dark:border-gray-600 p-4 space-y-3">
+                  <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Host</label><input type="text" name="_db_host" placeholder="192.168.1.50" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
+                    <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Port</label><input type="number" name="_db_port" value="5432" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">User</label><input type="text" name="_db_user" placeholder="odoo" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
+                    <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Password</label><input type="password" name="_db_password" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Database</label><input type="text" name="_db_name" placeholder="odoo16" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
+                    <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">SSL Mode</label>
+                      <select name="_db_sslmode" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2">
+                        <option value="">Default</option><option value="disable">Disable</option><option value="require">Require</option><option value="verify-ca">Verify CA</option><option value="verify-full">Verify Full</option>
                       </select></div>
                   </div>
                 </div>
               </div>
               <div class="db-mode hidden" data-mode="url">
-                <div><label class="block text-xs font-medium text-gray-600 mb-1">Connection URL</label><input type="text" name="_src_db_raw_url" placeholder="postgresql://user:pass@host:5432/db" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-1.5"></div>
+                <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Connection URL</label><input type="text" name="_db_raw_url" placeholder="postgresql://user:pass@host:5432/db" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
               </div>
             </div>
-            <div><label class="block text-xs font-medium text-gray-600 mb-1">Odoo Version</label>
-              <select name="source_version" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-1.5">
-                <option value="">Auto-detect</option>
-                <option value="12.0">12.0</option><option value="13.0">13.0</option><option value="14.0">14.0</option><option value="15.0">15.0</option><option value="16.0">16.0</option><option value="17.0">17.0</option><option value="18.0">18.0</option><option value="19.0">19.0</option>
+            <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Phase</label>
+              <select name="phase" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2">
+                <option value="pre">Pre-migration</option><option value="post">Post-migration</option>
               </select></div>
-          </div>
-          <!-- Target DB -->
-          <div class="space-y-3">
-            <h3 class="text-sm font-semibold text-sky-700 flex items-center gap-2">
-              <span class="w-5 h-5 rounded-full bg-sky-100 text-sky-600 flex items-center justify-center text-xs font-bold">T</span>
-              Target Database <span class="text-gray-400 font-normal">(version to migrate to)</span>
-            </h3>
-            <div><label class="block text-xs font-medium text-gray-600 mb-1">Label</label>
-              <input type="text" name="target_label" placeholder="e.g. Test Odoo 17" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-sky-500 focus:ring-sky-500 border px-3 py-2"></div>
-            <div class="db-connect" data-group="qa-tgt">
-              <div class="inline-flex rounded-lg border border-gray-200 mb-2 text-sm overflow-hidden">
-                <button type="button" data-mode="fields" class="db-tab px-3 py-1 font-medium bg-sky-600 text-white text-xs">Fields</button>
-                <button type="button" data-mode="url" class="db-tab px-3 py-1 font-medium text-gray-500 hover:text-gray-700 bg-white text-xs">URL</button>
+            <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Plan <span class="text-gray-400 dark:text-gray-500 font-normal">(optional, for post checks)</span></label>
+              <select name="plan_id" id="sel-val-plan" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"><option value="">None</option></select></div>
+            <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Pre Snapshot <span class="text-gray-400 dark:text-gray-500 font-normal">(optional, for post checks)</span></label>
+              <select name="pre_snapshot_id" id="sel-val-snap" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"><option value="">None</option></select></div>
+            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2.5 px-4 rounded-lg text-sm transition shadow-sm">Run Validation</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- ── 5. Migrate ───────────────── -->
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div class="bg-amber-50 dark:bg-amber-900/30 px-5 py-3 border-b border-amber-100 dark:border-amber-800 flex items-center gap-3">
+          <span class="flex items-center justify-center w-7 h-7 rounded-full bg-amber-600 text-white text-xs font-bold">5</span>
+          <h2 class="font-semibold text-gray-900 dark:text-white">Migrate</h2>
+        </div>
+        <div class="p-5">
+          <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Execute a migration plan against a database</p>
+          <form id="form-migrate" class="space-y-4">
+            <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Plan</label>
+              <select name="plan_id" id="sel-plan" required class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"><option value="">Loading...</option></select></div>
+            <div class="db-connect" data-group="mig">
+              <div class="inline-flex rounded-lg border border-gray-200 dark:border-gray-600 mb-3 text-sm overflow-hidden">
+                <button type="button" data-mode="fields" class="db-tab px-4 py-1.5 font-medium bg-indigo-600 text-white">Fields</button>
+                <button type="button" data-mode="url" class="db-tab px-4 py-1.5 font-medium text-gray-500 hover:text-gray-700 bg-white dark:bg-gray-700 dark:text-gray-300">URL</button>
               </div>
               <div class="db-mode active" data-mode="fields">
-                <div class="bg-gray-50 rounded-lg border border-gray-200 p-3 space-y-2">
-                  <div class="grid grid-cols-2 gap-2">
-                    <div><label class="block text-xs font-medium text-gray-600 mb-1">Host</label><input type="text" name="_tgt_db_host" placeholder="192.168.1.51" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-sky-500 focus:ring-sky-500 border px-3 py-1.5"></div>
-                    <div><label class="block text-xs font-medium text-gray-600 mb-1">Port</label><input type="number" name="_tgt_db_port" value="5432" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-sky-500 focus:ring-sky-500 border px-3 py-1.5"></div>
+                <div class="bg-gray-50 dark:bg-gray-900/50 rounded-lg border border-gray-200 dark:border-gray-600 p-4 space-y-3">
+                  <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Host</label><input type="text" name="_db_host" placeholder="192.168.1.50" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
+                    <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Port</label><input type="number" name="_db_port" value="5432" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
                   </div>
-                  <div class="grid grid-cols-2 gap-2">
-                    <div><label class="block text-xs font-medium text-gray-600 mb-1">User</label><input type="text" name="_tgt_db_user" placeholder="odoo" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-sky-500 focus:ring-sky-500 border px-3 py-1.5"></div>
-                    <div><label class="block text-xs font-medium text-gray-600 mb-1">Password</label><input type="password" name="_tgt_db_password" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-sky-500 focus:ring-sky-500 border px-3 py-1.5"></div>
+                  <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">User</label><input type="text" name="_db_user" placeholder="odoo" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
+                    <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Password</label><input type="password" name="_db_password" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
                   </div>
-                  <div class="grid grid-cols-2 gap-2">
-                    <div><label class="block text-xs font-medium text-gray-600 mb-1">Database</label><input type="text" name="_tgt_db_name" placeholder="odoo17" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-sky-500 focus:ring-sky-500 border px-3 py-1.5"></div>
-                    <div><label class="block text-xs font-medium text-gray-600 mb-1">SSL</label>
-                      <select name="_tgt_db_sslmode" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-sky-500 focus:ring-sky-500 border px-3 py-1.5">
-                        <option value="">Default</option><option value="disable">Disable</option><option value="require">Require</option>
+                  <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Database</label><input type="text" name="_db_name" placeholder="odoo16" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
+                    <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">SSL Mode</label>
+                      <select name="_db_sslmode" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2">
+                        <option value="">Default</option><option value="disable">Disable</option><option value="require">Require</option><option value="verify-ca">Verify CA</option><option value="verify-full">Verify Full</option>
                       </select></div>
                   </div>
                 </div>
               </div>
               <div class="db-mode hidden" data-mode="url">
-                <div><label class="block text-xs font-medium text-gray-600 mb-1">Connection URL</label><input type="text" name="_tgt_db_raw_url" placeholder="postgresql://user:pass@host:5432/db" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-sky-500 focus:ring-sky-500 border px-3 py-1.5"></div>
+                <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Connection URL</label><input type="text" name="_db_raw_url" placeholder="postgresql://user:pass@host:5432/db" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
               </div>
             </div>
-            <div><label class="block text-xs font-medium text-gray-600 mb-1">Odoo Version</label>
-              <select name="target_version" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-sky-500 focus:ring-sky-500 border px-3 py-1.5">
-                <option value="">Auto-detect</option>
-                <option value="12.0">12.0</option><option value="13.0">13.0</option><option value="14.0">14.0</option><option value="15.0">15.0</option><option value="16.0">16.0</option><option value="17.0">17.0</option><option value="18.0">18.0</option><option value="19.0">19.0</option>
-              </select></div>
-          </div>
-        </div>
-        <button type="submit" class="w-full bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white font-medium py-2.5 px-4 rounded-lg text-sm transition shadow-sm">Snapshot Both + Analyze</button>
-      </form>
-    </div>
-  </div>
-
-  <!-- ── 2. Analyze ───────────────── -->
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
-    <div class="bg-sky-50 dark:bg-sky-900/30 px-5 py-3 border-b border-sky-100 dark:border-sky-800 flex items-center gap-3">
-      <span class="flex items-center justify-center w-7 h-7 rounded-full bg-sky-600 text-white text-xs font-bold">2</span>
-      <h2 class="font-semibold text-gray-900">Analyze</h2>
-    </div>
-    <div class="p-5">
-      <p class="text-sm text-gray-500 mb-4">Compare two snapshots to detect schema changes</p>
-      <form id="form-analyze" class="space-y-4">
-        <div><label class="block text-xs font-medium text-gray-600 mb-1">Source Snapshot</label>
-          <select name="source_snapshot_id" id="sel-source-snap" required class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"><option value="">Loading...</option></select></div>
-        <div><label class="block text-xs font-medium text-gray-600 mb-1">Target Snapshot</label>
-          <select name="target_snapshot_id" id="sel-target-snap" required class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"><option value="">Loading...</option></select></div>
-        <button type="submit" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-medium py-2.5 px-4 rounded-lg text-sm transition shadow-sm">Run Analysis</button>
-      </form>
-    </div>
-  </div>
-
-  <!-- ── 3. Plan ──────────────────── -->
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
-    <div class="bg-violet-50 dark:bg-violet-900/30 px-5 py-3 border-b border-violet-100 dark:border-violet-800 flex items-center gap-3">
-      <span class="flex items-center justify-center w-7 h-7 rounded-full bg-violet-600 text-white text-xs font-bold">3</span>
-      <h2 class="font-semibold text-gray-900">Plan</h2>
-    </div>
-    <div class="p-5">
-      <p class="text-sm text-gray-500 mb-4">Generate SQL migration operations from an analysis</p>
-      <form id="form-plan" class="space-y-4">
-        <div><label class="block text-xs font-medium text-gray-600 mb-1">Analysis</label>
-          <select name="analysis_id" id="sel-analysis" required class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"><option value="">Loading...</option></select></div>
-        <div><label class="block text-xs font-medium text-gray-600 mb-1">Source Snapshot <span class="text-gray-400 font-normal">(optional)</span></label>
-          <select name="source_snapshot_id" id="sel-plan-snap" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"><option value="">None</option></select></div>
-        <button type="submit" class="w-full bg-violet-600 hover:bg-violet-700 text-white font-medium py-2.5 px-4 rounded-lg text-sm transition shadow-sm">Generate Plan</button>
-      </form>
-    </div>
-  </div>
-
-  <!-- ── 4. Migrate ───────────────── -->
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
-    <div class="bg-amber-50 dark:bg-amber-900/30 px-5 py-3 border-b border-amber-100 dark:border-amber-800 flex items-center gap-3">
-      <span class="flex items-center justify-center w-7 h-7 rounded-full bg-amber-600 text-white text-xs font-bold">4</span>
-      <h2 class="font-semibold text-gray-900">Migrate</h2>
-    </div>
-    <div class="p-5">
-      <p class="text-sm text-gray-500 mb-4">Execute a migration plan against a database</p>
-      <form id="form-migrate" class="space-y-4">
-        <div><label class="block text-xs font-medium text-gray-600 mb-1">Plan</label>
-          <select name="plan_id" id="sel-plan" required class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"><option value="">Loading...</option></select></div>
-        <div class="db-connect" data-group="mig">
-          <div class="inline-flex rounded-lg border border-gray-200 mb-3 text-sm overflow-hidden">
-            <button type="button" data-mode="fields" class="db-tab px-4 py-1.5 font-medium bg-indigo-600 text-white">Fields</button>
-            <button type="button" data-mode="url" class="db-tab px-4 py-1.5 font-medium text-gray-500 hover:text-gray-700 bg-white">URL</button>
-          </div>
-          <div class="db-mode active" data-mode="fields">
-            <div class="bg-gray-50 rounded-lg border border-gray-200 p-4 space-y-3">
-              <div class="grid grid-cols-2 gap-3">
-                <div><label class="block text-xs font-medium text-gray-600 mb-1">Host</label><input type="text" name="_db_host" placeholder="192.168.1.50" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
-                <div><label class="block text-xs font-medium text-gray-600 mb-1">Port</label><input type="number" name="_db_port" value="5432" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
-              </div>
-              <div class="grid grid-cols-2 gap-3">
-                <div><label class="block text-xs font-medium text-gray-600 mb-1">User</label><input type="text" name="_db_user" placeholder="odoo" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
-                <div><label class="block text-xs font-medium text-gray-600 mb-1">Password</label><input type="password" name="_db_password" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
-              </div>
-              <div class="grid grid-cols-2 gap-3">
-                <div><label class="block text-xs font-medium text-gray-600 mb-1">Database</label><input type="text" name="_db_name" placeholder="odoo16" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
-                <div><label class="block text-xs font-medium text-gray-600 mb-1">SSL Mode</label>
-                  <select name="_db_sslmode" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2">
-                    <option value="">Default</option><option value="disable">Disable</option><option value="require">Require</option><option value="verify-ca">Verify CA</option><option value="verify-full">Verify Full</option>
-                  </select></div>
-              </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Mode</label>
+                <select name="mode" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2">
+                  <option value="dry_run">Dry Run</option><option value="explain">Explain</option><option value="live">Live</option>
+                </select></div>
+              <div><label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">On Failure</label>
+                <select name="on_failure" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2">
+                  <option value="abort">Abort</option><option value="skip">Skip</option>
+                </select></div>
             </div>
-          </div>
-          <div class="db-mode hidden" data-mode="url">
-            <div><label class="block text-xs font-medium text-gray-600 mb-1">Connection URL</label><input type="text" name="_db_raw_url" placeholder="postgresql://user:pass@host:5432/db" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
-          </div>
+            <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-2.5 px-4 rounded-lg text-sm transition shadow-sm">Execute Migration</button>
+          </form>
         </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div><label class="block text-xs font-medium text-gray-600 mb-1">Mode</label>
-            <select name="mode" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2">
-              <option value="dry_run">Dry Run</option><option value="explain">Explain</option><option value="live">Live</option>
-            </select></div>
-          <div><label class="block text-xs font-medium text-gray-600 mb-1">On Failure</label>
-            <select name="on_failure" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2">
-              <option value="abort">Abort</option><option value="skip">Skip</option>
-            </select></div>
-        </div>
-        <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-2.5 px-4 rounded-lg text-sm transition shadow-sm">Execute Migration</button>
-      </form>
+      </div>
+
     </div>
   </div>
-
-  <!-- ── 5. Validate ──────────────── -->
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
-    <div class="bg-emerald-50 dark:bg-emerald-900/30 px-5 py-3 border-b border-emerald-100 dark:border-emerald-800 flex items-center gap-3">
-      <span class="flex items-center justify-center w-7 h-7 rounded-full bg-emerald-600 text-white text-xs font-bold">5</span>
-      <h2 class="font-semibold text-gray-900">Validate</h2>
-    </div>
-    <div class="p-5">
-      <p class="text-sm text-gray-500 mb-4">Run pre or post migration validation checks</p>
-      <form id="form-validate" class="space-y-4">
-        <div class="db-connect" data-group="val">
-          <div class="inline-flex rounded-lg border border-gray-200 mb-3 text-sm overflow-hidden">
-            <button type="button" data-mode="fields" class="db-tab px-4 py-1.5 font-medium bg-indigo-600 text-white">Fields</button>
-            <button type="button" data-mode="url" class="db-tab px-4 py-1.5 font-medium text-gray-500 hover:text-gray-700 bg-white">URL</button>
-          </div>
-          <div class="db-mode active" data-mode="fields">
-            <div class="bg-gray-50 rounded-lg border border-gray-200 p-4 space-y-3">
-              <div class="grid grid-cols-2 gap-3">
-                <div><label class="block text-xs font-medium text-gray-600 mb-1">Host</label><input type="text" name="_db_host" placeholder="192.168.1.50" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
-                <div><label class="block text-xs font-medium text-gray-600 mb-1">Port</label><input type="number" name="_db_port" value="5432" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
-              </div>
-              <div class="grid grid-cols-2 gap-3">
-                <div><label class="block text-xs font-medium text-gray-600 mb-1">User</label><input type="text" name="_db_user" placeholder="odoo" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
-                <div><label class="block text-xs font-medium text-gray-600 mb-1">Password</label><input type="password" name="_db_password" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
-              </div>
-              <div class="grid grid-cols-2 gap-3">
-                <div><label class="block text-xs font-medium text-gray-600 mb-1">Database</label><input type="text" name="_db_name" placeholder="odoo16" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
-                <div><label class="block text-xs font-medium text-gray-600 mb-1">SSL Mode</label>
-                  <select name="_db_sslmode" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2">
-                    <option value="">Default</option><option value="disable">Disable</option><option value="require">Require</option><option value="verify-ca">Verify CA</option><option value="verify-full">Verify Full</option>
-                  </select></div>
-              </div>
-            </div>
-          </div>
-          <div class="db-mode hidden" data-mode="url">
-            <div><label class="block text-xs font-medium text-gray-600 mb-1">Connection URL</label><input type="text" name="_db_raw_url" placeholder="postgresql://user:pass@host:5432/db" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"></div>
-          </div>
-        </div>
-        <div><label class="block text-xs font-medium text-gray-600 mb-1">Phase</label>
-          <select name="phase" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2">
-            <option value="pre">Pre-migration</option><option value="post">Post-migration</option>
-          </select></div>
-        <div><label class="block text-xs font-medium text-gray-600 mb-1">Plan <span class="text-gray-400 font-normal">(optional)</span></label>
-          <select name="plan_id" id="sel-val-plan" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"><option value="">None</option></select></div>
-        <div><label class="block text-xs font-medium text-gray-600 mb-1">Pre Snapshot <span class="text-gray-400 font-normal">(optional)</span></label>
-          <select name="pre_snapshot_id" id="sel-val-snap" class="w-full rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 border px-3 py-2"><option value="">None</option></select></div>
-        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2.5 px-4 rounded-lg text-sm transition shadow-sm">Run Validation</button>
-      </form>
-    </div>
-  </div>
-
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
+// ── Steps accordion ──
+const stepsToggle = document.getElementById('steps-toggle');
+const stepsContent = document.getElementById('steps-content');
+const stepsChevron = document.getElementById('steps-chevron');
+let stepsOpen = localStorage.getItem('oshift-steps-open') === 'true';
+
+function updateStepsAccordion() {
+  stepsContent.classList.toggle('hidden', !stepsOpen);
+  stepsChevron.style.transform = stepsOpen ? 'rotate(180deg)' : '';
+}
+stepsToggle.addEventListener('click', () => {
+  stepsOpen = !stepsOpen;
+  localStorage.setItem('oshift-steps-open', stepsOpen);
+  updateStepsAccordion();
+});
+updateStepsAccordion();
+
 // ── DB toggle ──
 document.querySelectorAll('.db-connect').forEach(block => {
   block.querySelectorAll('.db-tab').forEach(btn => {
     btn.addEventListener('click', () => {
       block.querySelectorAll('.db-tab').forEach(b => {
-        b.classList.remove('bg-indigo-600', 'text-white');
-        b.classList.add('bg-white', 'text-gray-500');
+        b.classList.remove('bg-indigo-600', 'bg-sky-600', 'text-white');
+        b.classList.add('bg-white', 'dark:bg-gray-700', 'text-gray-500', 'dark:text-gray-300');
       });
-      btn.classList.remove('bg-white', 'text-gray-500');
-      btn.classList.add('bg-indigo-600', 'text-white');
+      btn.classList.remove('bg-white', 'dark:bg-gray-700', 'text-gray-500', 'dark:text-gray-300');
+      btn.classList.add(btn.closest('[data-group="qa-tgt"]') ? 'bg-sky-600' : 'bg-indigo-600', 'text-white');
       block.querySelectorAll('.db-mode').forEach(m => { m.classList.add('hidden'); m.classList.remove('active'); });
       const target = block.querySelector(`.db-mode[data-mode="${btn.dataset.mode}"]`);
       target.classList.remove('hidden');
@@ -374,14 +413,6 @@ function getDbUrl(form) {
   return url;
 }
 
-// ── Populate selects ──
-populateSelect('/api/snapshots/', ['sel-source-snap', 'sel-target-snap', 'sel-plan-snap', 'sel-val-snap'],
-  s => s.label ? `${s.label} (${s.version} - ${s.database_name})` : `${s.id} (${s.version} - ${s.database_name})`);
-populateSelect('/api/analysis/', ['sel-analysis'],
-  a => `${a.id} (${a.source_version} \u2192 ${a.target_version})`);
-populateSelect('/api/plans/', ['sel-plan', 'sel-val-plan'],
-  p => { const d = p.created_at ? new Date(p.created_at).toLocaleString() : ''; return `${p.id} (${p.source_version} \u2192 ${p.target_version}, ${p.total_operations} ops${d ? ', ' + d : ''})`; });
-
 // ── Build db_url from a specific .db-connect block ──
 function getDbUrlFromBlock(block) {
   if (!block) return null;
@@ -389,7 +420,6 @@ function getDbUrlFromBlock(block) {
   if (active.dataset.mode === 'url') {
     return block.querySelector('input[name$="_raw_url"]').value.trim() || null;
   }
-  // Extract fields by matching the suffix after the last _db_ or _db
   const vals = {};
   block.querySelectorAll('.db-mode.active input, .db-mode.active select').forEach(el => {
     if (!el.name) return;
@@ -408,6 +438,14 @@ function getDbUrlFromBlock(block) {
   if (s) url += `?sslmode=${s}`;
   return url;
 }
+
+// ── Populate selects ──
+populateSelect('/api/snapshots/', ['sel-source-snap', 'sel-target-snap', 'sel-plan-snap', 'sel-val-snap'],
+  s => s.label ? `${s.label} (${s.version} - ${s.database_name})` : `${s.id} (${s.version} - ${s.database_name})`);
+populateSelect('/api/analysis/', ['sel-analysis'],
+  a => `${a.id} (${a.source_version} \u2192 ${a.target_version})`);
+populateSelect('/api/plans/', ['sel-plan', 'sel-val-plan'],
+  p => { const d = p.created_at ? new Date(p.created_at).toLocaleString() : ''; return `${p.id} (${p.source_version} \u2192 ${p.target_version}, ${p.total_operations} ops${d ? ', ' + d : ''})`; });
 
 // ── Submit handlers ──
 function setupForm(formId, endpoint) {
@@ -464,10 +502,7 @@ setupForm('form-validate',  '/api/operations/validate');
     const tgtUrl = getDbUrlFromBlock(tgtBlock);
     if (!srcUrl) { showToast('Please fill in the source database connection', 'error'); return; }
     if (!tgtUrl) { showToast('Please fill in the target database connection', 'error'); return; }
-    const body = {
-      source_db_url: srcUrl,
-      target_db_url: tgtUrl,
-    };
+    const body = { source_db_url: srcUrl, target_db_url: tgtUrl };
     const fd = new FormData(form);
     if (fd.get('source_label')) body.source_label = fd.get('source_label');
     if (fd.get('target_label')) body.target_label = fd.get('target_label');
@@ -490,5 +525,81 @@ setupForm('form-validate',  '/api/operations/validate');
     }
   });
 })();
+
+// ── Recent Activity ──
+async function loadRecentActivity() {
+  const el = document.getElementById('recent-activity');
+  try {
+    const [snapResp, analysisResp, planResp, execResp, valResp] = await Promise.allSettled([
+      fetch('/api/snapshots/').then(r => r.json()),
+      fetch('/api/analysis/').then(r => r.json()),
+      fetch('/api/plans/').then(r => r.json()),
+      fetch('/api/executions/').then(r => r.json()),
+      fetch('/api/validations/').then(r => r.json()),
+    ]);
+
+    const items = [];
+    const extract = (resp, type, mapper) => {
+      if (resp.status === 'fulfilled' && Array.isArray(resp.value)) {
+        resp.value.slice(0, 3).forEach(item => items.push(mapper(item, type)));
+      }
+    };
+
+    extract(snapResp, 'snapshot', (s) => ({
+      type: 'Snapshot', label: s.label || s.id, detail: `${s.version} - ${s.database_name}`,
+      href: `/snapshots/${s.id}`, time: s.timestamp, color: 'indigo'
+    }));
+    extract(analysisResp, 'analysis', (a) => ({
+      type: 'Analysis', label: a.id, detail: `${a.source_version} → ${a.target_version} (${a.total_changes} changes)`,
+      href: `/analysis/${a.id}`, time: a.timestamp, color: 'sky'
+    }));
+    extract(planResp, 'plan', (p) => ({
+      type: 'Plan', label: p.id, detail: `${p.source_version} → ${p.target_version} (${p.total_operations} ops)`,
+      href: `/plan/${p.id}`, time: p.created_at, color: 'violet'
+    }));
+    extract(execResp, 'execution', (e) => ({
+      type: 'Execution', label: e.id, detail: `${e.mode} - ${e.status} (${e.progress_pct}%)`,
+      href: `/execution/${e.id}`, time: e.started_at, color: 'amber'
+    }));
+    extract(valResp, 'validation', (v) => ({
+      type: 'Validation', label: v.id, detail: `${v.phase} - ${v.passed} passed, ${v.failures} failed`,
+      href: `/validations/${v.id}`, time: v.timestamp, color: 'emerald'
+    }));
+
+    // Sort by time descending
+    items.sort((a, b) => {
+      const ta = a.time ? new Date(a.time).getTime() : 0;
+      const tb = b.time ? new Date(b.time).getTime() : 0;
+      return tb - ta;
+    });
+
+    const recent = items.slice(0, 8);
+
+    if (recent.length === 0) {
+      el.innerHTML = '<div class="p-8 text-center"><p class="text-gray-400 dark:text-gray-500">No activity yet. Start by running a Quick Analyze above.</p></div>';
+      return;
+    }
+
+    const colorMap = {
+      indigo: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300',
+      sky: 'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300',
+      violet: 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300',
+      amber: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
+      emerald: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+    };
+
+    el.innerHTML = `<div class="divide-y divide-gray-100 dark:divide-gray-700">${recent.map(item => `
+      <a href="${item.href}" class="flex items-center gap-4 px-5 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${colorMap[item.color] || ''} whitespace-nowrap">${escapeHtml(item.type)}</span>
+        <span class="text-sm font-medium text-gray-900 dark:text-white truncate">${escapeHtml(item.label)}</span>
+        <span class="text-sm text-gray-500 dark:text-gray-400 truncate hidden sm:inline">${escapeHtml(item.detail)}</span>
+        <span class="ml-auto text-xs text-gray-400 dark:text-gray-500 whitespace-nowrap">${item.time ? formatDate(item.time) : ''}</span>
+      </a>
+    `).join('')}</div>`;
+  } catch {
+    el.innerHTML = '<div class="p-6 text-center text-gray-400 dark:text-gray-500">Could not load recent activity</div>';
+  }
+}
+loadRecentActivity();
 </script>
 {% endblock %}

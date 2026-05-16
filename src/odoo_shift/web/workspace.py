@@ -20,7 +20,7 @@ from odoo_shift.core.models import (
 
 logger = logging.getLogger(__name__)
 
-ARTIFACT_DIRS = ("snapshots", "analyses", "plans", "executions", "validations")
+ARTIFACT_DIRS = ("snapshots", "analyses", "plans", "executions", "validations", "scripts")
 
 
 def _read_json_cached(path: Path) -> dict[str, Any] | None:
@@ -119,13 +119,23 @@ class WorkspaceManager:
         for p in sorted((self.root / "analyses").glob("*.json")):
             try:
                 data = json.loads(p.read_text(encoding="utf-8"))
+                total = (
+                    len(data.get("model_changes", []))
+                    + len(data.get("field_changes", []))
+                    + len(data.get("table_changes", []))
+                    + len(data.get("menu_changes", []))
+                    + len(data.get("action_changes", []))
+                    + len(data.get("security_changes", []))
+                    + len(data.get("view_changes", []))
+                    + len(data.get("selection_changes", []))
+                    + len(data.get("computed_field_changes", []))
+                )
                 results.append({
                     "id": p.stem,
                     "source_version": data.get("source_version", ""),
                     "target_version": data.get("target_version", ""),
-                    "total_changes": len(data.get("model_changes", []))
-                    + len(data.get("field_changes", []))
-                    + len(data.get("table_changes", [])),
+                    "total_changes": total,
+                    "timestamp": data.get("timestamp", ""),
                 })
             except Exception:
                 logger.warning("Skipping invalid analysis file: %s", p.name)

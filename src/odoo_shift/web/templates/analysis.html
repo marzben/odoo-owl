@@ -4,6 +4,7 @@
 <style>
   .tab-btn { transition: all 0.15s ease; }
   .tab-btn.active { color: #4f46e5; border-bottom-color: #4f46e5; font-weight: 600; }
+  .dark .tab-btn.active { color: #818cf8; border-bottom-color: #818cf8; }
   .tab-panel { display: none; }
   .tab-panel.active { display: block; animation: fadeIn 0.25s ease; }
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
@@ -15,40 +16,51 @@
   .json-number { color: #2563eb; }
   .json-bool { color: #d97706; }
   .json-null { color: #9ca3af; }
+  .dark .json-key { color: #a78bfa; }
+  .dark .json-string { color: #34d399; }
+  .dark .json-number { color: #60a5fa; }
+  .dark .json-bool { color: #fbbf24; }
   .pg-btn { min-width: 2rem; }
   .pg-btn.active { background-color: #4f46e5; color: #fff; }
+  .dark .pg-btn.active { background-color: #6366f1; }
   .sort-arrow { opacity: 0.3; margin-left: 2px; }
   .sort-arrow.active { opacity: 1; }
 </style>
 {% endblock %}
 {% block content %}
 <div class="mb-6">
-  <a href="/analyses" class="text-sm text-indigo-600 hover:text-indigo-800">&larr; Back to Analyses</a>
-  <h1 id="page-title" class="text-2xl font-bold text-gray-900 mt-2">Analysis: {{ analysis_id }}</h1>
+  <a href="/analyses" class="text-sm text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300">&larr; Back to Analyses</a>
+  <h1 id="page-title" class="text-2xl font-bold text-gray-900 dark:text-white mt-2">Analysis: {{ analysis_id }}</h1>
 </div>
 
 <!-- Loading state -->
-<div id="loading" class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-  <p class="text-gray-400">Loading analysis data...</p>
+<div id="loading" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+  <div class="skeleton" style="height:48px;max-width:300px;"></div>
 </div>
 
 <!-- Error state -->
-<div id="error" class="hidden bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-  <p class="text-red-500 font-semibold">Failed to load analysis</p>
-  <p id="error-detail" class="text-sm text-red-400 mt-1"></p>
+<div id="error" class="hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+  <p class="text-red-500 dark:text-red-400 font-semibold">Failed to load analysis</p>
+  <p id="error-detail" class="text-sm text-red-400 dark:text-red-500 mt-1"></p>
 </div>
 
 <!-- Main content -->
 <div id="main-content" class="hidden">
 
   <!-- Tab navigation -->
-  <div class="border-b border-gray-200 mb-6">
+  <div class="border-b border-gray-200 dark:border-gray-700 mb-6">
     <nav class="flex space-x-6 -mb-px" id="tab-nav">
-      <button class="tab-btn active pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="overview">Overview</button>
-      <button class="tab-btn pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="models">Model Changes</button>
-      <button class="tab-btn pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="fields">Field Changes</button>
-      <button class="tab-btn pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="tables">Table Changes</button>
-      <button class="tab-btn pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="json">JSON</button>
+      <button class="tab-btn active pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300" data-tab="overview">Overview</button>
+      <button class="tab-btn pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300" data-tab="models">Model Changes</button>
+      <button class="tab-btn pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300" data-tab="fields">Field Changes</button>
+      <button class="tab-btn pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300" data-tab="tables">Table Changes</button>
+      <button class="tab-btn pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300" data-tab="menus">Menus</button>
+      <button class="tab-btn pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300" data-tab="actions">Actions</button>
+      <button class="tab-btn pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300" data-tab="security">Security</button>
+      <button class="tab-btn pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300" data-tab="views">Views</button>
+      <button class="tab-btn pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300" data-tab="selections">Selections</button>
+      <button class="tab-btn pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300" data-tab="computed">Computed</button>
+      <button class="tab-btn pb-3 px-1 text-sm border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300" data-tab="json">JSON</button>
     </nav>
   </div>
 
@@ -56,47 +68,57 @@
   <div id="tab-overview" class="tab-panel active">
     <!-- Version banner -->
     <div class="flex flex-wrap items-center gap-3 mb-6">
-      <div class="bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500">Source:</span> <strong id="ov-source">-</strong></div>
-      <span class="text-gray-400 text-lg">&rarr;</span>
-      <div class="bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500">Target:</span> <strong id="ov-target">-</strong></div>
-      <div class="bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500">Timestamp:</span> <strong id="ov-timestamp">-</strong></div>
+      <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500 dark:text-gray-400">Source:</span> <strong id="ov-source" class="dark:text-white">-</strong></div>
+      <span class="text-gray-400 dark:text-gray-500 text-lg">&rarr;</span>
+      <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500 dark:text-gray-400">Target:</span> <strong id="ov-target" class="dark:text-white">-</strong></div>
+      <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-4 py-2 text-sm"><span class="text-gray-500 dark:text-gray-400">Timestamp:</span> <strong id="ov-timestamp" class="dark:text-white">-</strong></div>
     </div>
 
     <!-- Main counts -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
-      <div class="bg-indigo-50 rounded-lg p-4"><p class="text-xs text-indigo-600 uppercase font-semibold">Total Changes</p><p id="ov-total" class="text-2xl font-bold text-indigo-700 mt-1">-</p></div>
-      <div class="bg-sky-50 rounded-lg p-4"><p class="text-xs text-sky-600 uppercase font-semibold">Model Changes</p><p id="ov-models" class="text-2xl font-bold text-sky-700 mt-1">-</p></div>
-      <div class="bg-amber-50 rounded-lg p-4"><p class="text-xs text-amber-600 uppercase font-semibold">Field Changes</p><p id="ov-fields" class="text-2xl font-bold text-amber-700 mt-1">-</p></div>
-      <div class="bg-violet-50 rounded-lg p-4"><p class="text-xs text-violet-600 uppercase font-semibold">Table Changes</p><p id="ov-tables" class="text-2xl font-bold text-violet-700 mt-1">-</p></div>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
+      <div class="bg-indigo-50 dark:bg-indigo-900/30 rounded-lg p-4"><p class="text-xs text-indigo-600 dark:text-indigo-400 uppercase font-semibold">Total Changes</p><p id="ov-total" class="text-2xl font-bold text-indigo-700 dark:text-indigo-300 mt-1">-</p></div>
+      <div class="bg-sky-50 dark:bg-sky-900/30 rounded-lg p-4"><p class="text-xs text-sky-600 dark:text-sky-400 uppercase font-semibold">Model Changes</p><p id="ov-models" class="text-2xl font-bold text-sky-700 dark:text-sky-300 mt-1">-</p></div>
+      <div class="bg-amber-50 dark:bg-amber-900/30 rounded-lg p-4"><p class="text-xs text-amber-600 dark:text-amber-400 uppercase font-semibold">Field Changes</p><p id="ov-fields" class="text-2xl font-bold text-amber-700 dark:text-amber-300 mt-1">-</p></div>
+      <div class="bg-violet-50 dark:bg-violet-900/30 rounded-lg p-4"><p class="text-xs text-violet-600 dark:text-violet-400 uppercase font-semibold">Table Changes</p><p id="ov-tables" class="text-2xl font-bold text-violet-700 dark:text-violet-300 mt-1">-</p></div>
+    </div>
+
+    <!-- Extended counts -->
+    <div class="grid grid-cols-3 sm:grid-cols-6 gap-3 mb-6">
+      <div class="bg-rose-50 dark:bg-rose-900/30 rounded-lg p-3 text-center"><p class="text-xs text-rose-600 dark:text-rose-400 uppercase font-semibold">Menus</p><p id="ov-menus" class="text-xl font-bold text-rose-700 dark:text-rose-300 mt-1">-</p></div>
+      <div class="bg-cyan-50 dark:bg-cyan-900/30 rounded-lg p-3 text-center"><p class="text-xs text-cyan-600 dark:text-cyan-400 uppercase font-semibold">Actions</p><p id="ov-actions" class="text-xl font-bold text-cyan-700 dark:text-cyan-300 mt-1">-</p></div>
+      <div class="bg-orange-50 dark:bg-orange-900/30 rounded-lg p-3 text-center"><p class="text-xs text-orange-600 dark:text-orange-400 uppercase font-semibold">Security</p><p id="ov-security" class="text-xl font-bold text-orange-700 dark:text-orange-300 mt-1">-</p></div>
+      <div class="bg-teal-50 dark:bg-teal-900/30 rounded-lg p-3 text-center"><p class="text-xs text-teal-600 dark:text-teal-400 uppercase font-semibold">Views</p><p id="ov-views" class="text-xl font-bold text-teal-700 dark:text-teal-300 mt-1">-</p></div>
+      <div class="bg-fuchsia-50 dark:bg-fuchsia-900/30 rounded-lg p-3 text-center"><p class="text-xs text-fuchsia-600 dark:text-fuchsia-400 uppercase font-semibold">Selections</p><p id="ov-selections" class="text-xl font-bold text-fuchsia-700 dark:text-fuchsia-300 mt-1">-</p></div>
+      <div class="bg-lime-50 dark:bg-lime-900/30 rounded-lg p-3 text-center"><p class="text-xs text-lime-600 dark:text-lime-400 uppercase font-semibold">Computed</p><p id="ov-computed" class="text-xl font-bold text-lime-700 dark:text-lime-300 mt-1">-</p></div>
     </div>
 
     <!-- Detailed stats -->
     <div class="grid grid-cols-3 sm:grid-cols-7 gap-3 mb-6">
-      <div class="bg-emerald-50 rounded-lg p-3 text-center"><p class="text-xs text-emerald-600 uppercase font-semibold">Models Added</p><p id="ov-m-added" class="text-xl font-bold text-emerald-700 mt-1">-</p></div>
-      <div class="bg-red-50 rounded-lg p-3 text-center"><p class="text-xs text-red-600 uppercase font-semibold">Models Removed</p><p id="ov-m-removed" class="text-xl font-bold text-red-700 mt-1">-</p></div>
-      <div class="bg-indigo-50 rounded-lg p-3 text-center"><p class="text-xs text-indigo-600 uppercase font-semibold">Models Renamed</p><p id="ov-m-renamed" class="text-xl font-bold text-indigo-700 mt-1">-</p></div>
-      <div class="bg-emerald-50 rounded-lg p-3 text-center"><p class="text-xs text-emerald-600 uppercase font-semibold">Fields Added</p><p id="ov-f-added" class="text-xl font-bold text-emerald-700 mt-1">-</p></div>
-      <div class="bg-red-50 rounded-lg p-3 text-center"><p class="text-xs text-red-600 uppercase font-semibold">Fields Removed</p><p id="ov-f-removed" class="text-xl font-bold text-red-700 mt-1">-</p></div>
-      <div class="bg-indigo-50 rounded-lg p-3 text-center"><p class="text-xs text-indigo-600 uppercase font-semibold">Fields Renamed</p><p id="ov-f-renamed" class="text-xl font-bold text-indigo-700 mt-1">-</p></div>
-      <div class="bg-amber-50 rounded-lg p-3 text-center"><p class="text-xs text-amber-600 uppercase font-semibold">Fields Type Changed</p><p id="ov-f-type" class="text-xl font-bold text-amber-700 mt-1">-</p></div>
+      <div class="bg-emerald-50 dark:bg-emerald-900/30 rounded-lg p-3 text-center"><p class="text-xs text-emerald-600 dark:text-emerald-400 uppercase font-semibold">Models Added</p><p id="ov-m-added" class="text-xl font-bold text-emerald-700 dark:text-emerald-300 mt-1">-</p></div>
+      <div class="bg-red-50 dark:bg-red-900/30 rounded-lg p-3 text-center"><p class="text-xs text-red-600 dark:text-red-400 uppercase font-semibold">Models Removed</p><p id="ov-m-removed" class="text-xl font-bold text-red-700 dark:text-red-300 mt-1">-</p></div>
+      <div class="bg-indigo-50 dark:bg-indigo-900/30 rounded-lg p-3 text-center"><p class="text-xs text-indigo-600 dark:text-indigo-400 uppercase font-semibold">Models Renamed</p><p id="ov-m-renamed" class="text-xl font-bold text-indigo-700 dark:text-indigo-300 mt-1">-</p></div>
+      <div class="bg-emerald-50 dark:bg-emerald-900/30 rounded-lg p-3 text-center"><p class="text-xs text-emerald-600 dark:text-emerald-400 uppercase font-semibold">Fields Added</p><p id="ov-f-added" class="text-xl font-bold text-emerald-700 dark:text-emerald-300 mt-1">-</p></div>
+      <div class="bg-red-50 dark:bg-red-900/30 rounded-lg p-3 text-center"><p class="text-xs text-red-600 dark:text-red-400 uppercase font-semibold">Fields Removed</p><p id="ov-f-removed" class="text-xl font-bold text-red-700 dark:text-red-300 mt-1">-</p></div>
+      <div class="bg-indigo-50 dark:bg-indigo-900/30 rounded-lg p-3 text-center"><p class="text-xs text-indigo-600 dark:text-indigo-400 uppercase font-semibold">Fields Renamed</p><p id="ov-f-renamed" class="text-xl font-bold text-indigo-700 dark:text-indigo-300 mt-1">-</p></div>
+      <div class="bg-amber-50 dark:bg-amber-900/30 rounded-lg p-3 text-center"><p class="text-xs text-amber-600 dark:text-amber-400 uppercase font-semibold">Fields Type Changed</p><p id="ov-f-type" class="text-xl font-bold text-amber-700 dark:text-amber-300 mt-1">-</p></div>
     </div>
 
     <!-- Bar charts -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
-        <h3 class="text-sm font-semibold text-gray-700 mb-3">Models by change type</h3>
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-5">
+        <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Models by change type</h3>
         <div id="chart-models-ct"></div>
       </div>
-      <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
-        <h3 class="text-sm font-semibold text-gray-700 mb-3">Fields by change type</h3>
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-5">
+        <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Fields by change type</h3>
         <div id="chart-fields-ct"></div>
       </div>
-      <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
-        <h3 class="text-sm font-semibold text-gray-700 mb-3">Tables by change type</h3>
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-5">
+        <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Tables by change type</h3>
         <div id="chart-tables-ct"></div>
       </div>
-      <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
-        <h3 class="text-sm font-semibold text-gray-700 mb-3">Fields by severity</h3>
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-5">
+        <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Fields by severity</h3>
         <div id="chart-fields-sev"></div>
       </div>
     </div>
@@ -107,21 +129,21 @@
     <div class="flex flex-wrap items-center gap-3 mb-4">
       <div id="models-badges" class="flex flex-wrap gap-2"></div>
       <div class="ml-auto">
-        <input id="models-search" type="text" placeholder="Search models..." class="search-input rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:border-indigo-500 w-64">
+        <input id="models-search" type="text" placeholder="Search models..." class="search-input rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-1.5 text-sm focus:outline-none focus:border-indigo-500 w-64">
       </div>
     </div>
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
       <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-gray-200">
-          <thead class="bg-gray-50"><tr>
-            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="model">Model <span class="sort-arrow">&udarr;</span></th>
-            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="change_type">Change <span class="sort-arrow">&udarr;</span></th>
-            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="severity">Severity <span class="sort-arrow">&udarr;</span></th>
-            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Confidence</th>
-            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Rename</th>
-            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Details</th>
+        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+          <thead class="bg-gray-50 dark:bg-gray-900"><tr>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:text-gray-700 dark:hover:text-gray-300" data-sort="model">Model <span class="sort-arrow">&udarr;</span></th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:text-gray-700 dark:hover:text-gray-300" data-sort="change_type">Change <span class="sort-arrow">&udarr;</span></th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:text-gray-700 dark:hover:text-gray-300" data-sort="severity">Severity <span class="sort-arrow">&udarr;</span></th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Confidence</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Rename</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Details</th>
           </tr></thead>
-          <tbody id="models-body" class="divide-y divide-gray-100"></tbody>
+          <tbody id="models-body" class="divide-y divide-gray-100 dark:divide-gray-700"></tbody>
         </table>
       </div>
     </div>
@@ -133,22 +155,22 @@
     <div class="flex flex-wrap items-center gap-3 mb-4">
       <div id="fields-badges" class="flex flex-wrap gap-2"></div>
       <div class="ml-auto">
-        <input id="fields-search" type="text" placeholder="Search model or field..." class="search-input rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:border-indigo-500 w-64">
+        <input id="fields-search" type="text" placeholder="Search model or field..." class="search-input rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-1.5 text-sm focus:outline-none focus:border-indigo-500 w-64">
       </div>
     </div>
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
       <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-gray-200">
-          <thead class="bg-gray-50"><tr>
-            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="model">Model <span class="sort-arrow">&udarr;</span></th>
-            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="field_name">Field <span class="sort-arrow">&udarr;</span></th>
-            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="change_type">Change <span class="sort-arrow">&udarr;</span></th>
-            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="severity">Severity <span class="sort-arrow">&udarr;</span></th>
-            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type Change</th>
-            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Rename</th>
-            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Details</th>
+        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+          <thead class="bg-gray-50 dark:bg-gray-900"><tr>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:text-gray-700 dark:hover:text-gray-300" data-sort="model">Model <span class="sort-arrow">&udarr;</span></th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:text-gray-700 dark:hover:text-gray-300" data-sort="field_name">Field <span class="sort-arrow">&udarr;</span></th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:text-gray-700 dark:hover:text-gray-300" data-sort="change_type">Change <span class="sort-arrow">&udarr;</span></th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:text-gray-700 dark:hover:text-gray-300" data-sort="severity">Severity <span class="sort-arrow">&udarr;</span></th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Type Change</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Rename</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Details</th>
           </tr></thead>
-          <tbody id="fields-body" class="divide-y divide-gray-100"></tbody>
+          <tbody id="fields-body" class="divide-y divide-gray-100 dark:divide-gray-700"></tbody>
         </table>
       </div>
     </div>
@@ -160,33 +182,179 @@
     <div class="flex flex-wrap items-center gap-3 mb-4">
       <div id="tables-badges" class="flex flex-wrap gap-2"></div>
       <div class="ml-auto">
-        <input id="tables-search" type="text" placeholder="Search tables..." class="search-input rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:border-indigo-500 w-64">
+        <input id="tables-search" type="text" placeholder="Search tables..." class="search-input rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-1.5 text-sm focus:outline-none focus:border-indigo-500 w-64">
       </div>
     </div>
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
       <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-gray-200">
-          <thead class="bg-gray-50"><tr>
-            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="table_name">Table <span class="sort-arrow">&udarr;</span></th>
-            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="change_type">Change <span class="sort-arrow">&udarr;</span></th>
-            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700" data-sort="severity">Severity <span class="sort-arrow">&udarr;</span></th>
-            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Rename</th>
-            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Column Changes</th>
-            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Details</th>
+        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+          <thead class="bg-gray-50 dark:bg-gray-900"><tr>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:text-gray-700 dark:hover:text-gray-300" data-sort="table_name">Table <span class="sort-arrow">&udarr;</span></th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:text-gray-700 dark:hover:text-gray-300" data-sort="change_type">Change <span class="sort-arrow">&udarr;</span></th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:text-gray-700 dark:hover:text-gray-300" data-sort="severity">Severity <span class="sort-arrow">&udarr;</span></th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Rename</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Column Changes</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Details</th>
           </tr></thead>
-          <tbody id="tables-body" class="divide-y divide-gray-100"></tbody>
+          <tbody id="tables-body" class="divide-y divide-gray-100 dark:divide-gray-700"></tbody>
         </table>
       </div>
     </div>
     <div id="tables-pager" class="mt-2"></div>
   </div>
 
+  <!-- Tab: Menu Changes -->
+  <div id="tab-menus" class="tab-panel">
+    <div class="flex flex-wrap items-center gap-3 mb-4">
+      <div id="menus-badges" class="flex flex-wrap gap-2"></div>
+      <div class="ml-auto">
+        <input id="menus-search" type="text" placeholder="Search menus..." class="search-input rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-1.5 text-sm focus:outline-none focus:border-indigo-500 w-64">
+      </div>
+    </div>
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+          <thead class="bg-gray-50 dark:bg-gray-900"><tr>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">XML ID</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Change Type</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Old Value</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">New Value</th>
+          </tr></thead>
+          <tbody id="menus-body" class="divide-y divide-gray-100 dark:divide-gray-700"></tbody>
+        </table>
+      </div>
+    </div>
+    <div id="menus-pager" class="mt-2"></div>
+  </div>
+
+  <!-- Tab: Action Changes -->
+  <div id="tab-actions" class="tab-panel">
+    <div class="flex flex-wrap items-center gap-3 mb-4">
+      <div id="actions-badges" class="flex flex-wrap gap-2"></div>
+      <div class="ml-auto">
+        <input id="actions-search" type="text" placeholder="Search actions..." class="search-input rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-1.5 text-sm focus:outline-none focus:border-indigo-500 w-64">
+      </div>
+    </div>
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+          <thead class="bg-gray-50 dark:bg-gray-900"><tr>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">XML ID</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Change Type</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Details</th>
+          </tr></thead>
+          <tbody id="actions-body" class="divide-y divide-gray-100 dark:divide-gray-700"></tbody>
+        </table>
+      </div>
+    </div>
+    <div id="actions-pager" class="mt-2"></div>
+  </div>
+
+  <!-- Tab: Security Changes -->
+  <div id="tab-security" class="tab-panel">
+    <div class="flex flex-wrap items-center gap-3 mb-4">
+      <div id="security-badges" class="flex flex-wrap gap-2"></div>
+      <div class="ml-auto">
+        <input id="security-search" type="text" placeholder="Search security..." class="search-input rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-1.5 text-sm focus:outline-none focus:border-indigo-500 w-64">
+      </div>
+    </div>
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+          <thead class="bg-gray-50 dark:bg-gray-900"><tr>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Model</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Change Type</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Severity</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">XML ID</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Details</th>
+          </tr></thead>
+          <tbody id="security-body" class="divide-y divide-gray-100 dark:divide-gray-700"></tbody>
+        </table>
+      </div>
+    </div>
+    <div id="security-pager" class="mt-2"></div>
+  </div>
+
+  <!-- Tab: View Changes -->
+  <div id="tab-views" class="tab-panel">
+    <div class="flex flex-wrap items-center gap-3 mb-4">
+      <div id="views-badges" class="flex flex-wrap gap-2"></div>
+      <div class="ml-auto">
+        <input id="views-search" type="text" placeholder="Search views..." class="search-input rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-1.5 text-sm focus:outline-none focus:border-indigo-500 w-64">
+      </div>
+    </div>
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+          <thead class="bg-gray-50 dark:bg-gray-900"><tr>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">XML ID</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Model</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Change Type</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Details</th>
+          </tr></thead>
+          <tbody id="views-body" class="divide-y divide-gray-100 dark:divide-gray-700"></tbody>
+        </table>
+      </div>
+    </div>
+    <div id="views-pager" class="mt-2"></div>
+  </div>
+
+  <!-- Tab: Selection Changes -->
+  <div id="tab-selections" class="tab-panel">
+    <div class="flex flex-wrap items-center gap-3 mb-4">
+      <div id="selections-badges" class="flex flex-wrap gap-2"></div>
+      <div class="ml-auto">
+        <input id="selections-search" type="text" placeholder="Search selections..." class="search-input rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-1.5 text-sm focus:outline-none focus:border-indigo-500 w-64">
+      </div>
+    </div>
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+          <thead class="bg-gray-50 dark:bg-gray-900"><tr>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Model</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Field</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Change Type</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Old Value</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">New Value</th>
+          </tr></thead>
+          <tbody id="selections-body" class="divide-y divide-gray-100 dark:divide-gray-700"></tbody>
+        </table>
+      </div>
+    </div>
+    <div id="selections-pager" class="mt-2"></div>
+  </div>
+
+  <!-- Tab: Computed Field Changes -->
+  <div id="tab-computed" class="tab-panel">
+    <div class="flex flex-wrap items-center gap-3 mb-4">
+      <div id="computed-badges" class="flex flex-wrap gap-2"></div>
+      <div class="ml-auto">
+        <input id="computed-search" type="text" placeholder="Search computed fields..." class="search-input rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-1.5 text-sm focus:outline-none focus:border-indigo-500 w-64">
+      </div>
+    </div>
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+          <thead class="bg-gray-50 dark:bg-gray-900"><tr>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Model</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Field</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Change Type</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Recompute</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Details</th>
+          </tr></thead>
+          <tbody id="computed-body" class="divide-y divide-gray-100 dark:divide-gray-700"></tbody>
+        </table>
+      </div>
+    </div>
+    <div id="computed-pager" class="mt-2"></div>
+  </div>
+
   <!-- Tab: JSON -->
   <div id="tab-json" class="tab-panel">
     <div class="flex items-center gap-3 mb-4">
       <a id="json-download" href="/api/analysis/{{ analysis_id }}/raw" download="{{ analysis_id }}.json" class="inline-flex items-center px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition shadow-sm">Download JSON</a>
-      <button id="json-load-btn" onclick="loadRawJson()" class="inline-flex items-center px-4 py-2 bg-white text-gray-700 text-sm font-medium rounded-lg border border-gray-300 hover:bg-gray-50 transition shadow-sm">Load preview</button>
-      <span id="json-size" class="text-xs text-gray-400"></span>
+      <button id="json-load-btn" onclick="loadRawJson()" class="inline-flex items-center px-4 py-2 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-sm font-medium rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 transition shadow-sm">Load preview</button>
+      <span id="json-size" class="text-xs text-gray-400 dark:text-gray-500"></span>
     </div>
     <div id="json-placeholder" class="bg-slate-900 rounded-xl border border-slate-700 p-6 text-slate-400 text-sm">
       Click "Load preview" to display the JSON. Only the first 2 000 lines are shown; use "Download JSON" for the full file.
@@ -218,22 +386,22 @@ let tablesSortKey = 'table_name', tablesSortAsc = true;
 
 // ── Badge helpers ──
 const changeTypeBadge = {
-  added: 'bg-emerald-100 text-emerald-800',
-  removed: 'bg-red-100 text-red-800',
-  renamed: 'bg-indigo-100 text-indigo-800',
-  modified: 'bg-amber-100 text-amber-800',
-  type_changed: 'bg-orange-100 text-orange-800',
+  added: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
+  removed: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
+  renamed: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300',
+  modified: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+  type_changed: 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300',
 };
 const severityBadge = {
-  info: 'bg-sky-100 text-sky-800',
-  warning: 'bg-amber-100 text-amber-800',
-  error: 'bg-red-100 text-red-800',
+  info: 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300',
+  warning: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+  error: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
 };
 const confidenceBadge = {
-  exact: 'bg-emerald-100 text-emerald-800',
-  high: 'bg-sky-100 text-sky-800',
-  medium: 'bg-amber-100 text-amber-800',
-  low: 'bg-red-100 text-red-800',
+  exact: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
+  high: 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300',
+  medium: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+  low: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
 };
 const barColors = {
   added: '#10b981', removed: '#ef4444', renamed: '#6366f1',
@@ -242,11 +410,11 @@ const barColors = {
 };
 
 function badge(type, map) {
-  const cls = (map || changeTypeBadge)[type] || 'bg-gray-100 text-gray-800';
+  const cls = (map || changeTypeBadge)[type] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300';
   return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${cls}">${esc(type)}</span>`;
 }
 
-// ── Pagination helper (same as snapshot) ──
+// ── Pagination helper ──
 function paginate(items, page) {
   const total = items.length;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -260,9 +428,9 @@ function renderPager(containerId, page, totalPages, total, onPage) {
   if (totalPages <= 1) { el.innerHTML = ''; return; }
   const from = (page - 1) * PAGE_SIZE + 1;
   const to = Math.min(page * PAGE_SIZE, total);
-  let html = `<div class="flex items-center justify-between text-xs text-gray-500 mt-2">`;
+  let html = `<div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 mt-2">`;
   html += `<span>${from}-${to} of ${total}</span><div class="flex items-center gap-1">`;
-  html += `<button class="pg-btn px-2 py-1 rounded border border-gray-200 hover:bg-gray-100 transition ${page <= 1 ? 'opacity-40 cursor-default' : ''}" data-p="${page-1}" ${page <= 1 ? 'disabled' : ''}>&laquo;</button>`;
+  html += `<button class="pg-btn px-2 py-1 rounded border border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 transition ${page <= 1 ? 'opacity-40 cursor-default' : ''}" data-p="${page-1}" ${page <= 1 ? 'disabled' : ''}>&laquo;</button>`;
   const range = [];
   range.push(1);
   let lo = Math.max(2, page - 2), hi = Math.min(totalPages - 1, page + 2);
@@ -272,9 +440,9 @@ function renderPager(containerId, page, totalPages, total, onPage) {
   if (totalPages > 1) range.push(totalPages);
   for (const n of range) {
     if (n === -1) { html += `<span class="px-1">&hellip;</span>`; continue; }
-    html += `<button class="pg-btn px-2 py-1 rounded border border-gray-200 hover:bg-gray-100 transition ${n === page ? 'active' : ''}" data-p="${n}">${n}</button>`;
+    html += `<button class="pg-btn px-2 py-1 rounded border border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 transition ${n === page ? 'active' : ''}" data-p="${n}">${n}</button>`;
   }
-  html += `<button class="pg-btn px-2 py-1 rounded border border-gray-200 hover:bg-gray-100 transition ${page >= totalPages ? 'opacity-40 cursor-default' : ''}" data-p="${page+1}" ${page >= totalPages ? 'disabled' : ''}>&raquo;</button>`;
+  html += `<button class="pg-btn px-2 py-1 rounded border border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 transition ${page >= totalPages ? 'opacity-40 cursor-default' : ''}" data-p="${page+1}" ${page >= totalPages ? 'disabled' : ''}>&raquo;</button>`;
   html += `</div></div>`;
   el.innerHTML = html;
   el.querySelectorAll('button[data-p]').forEach(btn => {
@@ -332,7 +500,6 @@ function showError(msg) {
 // ── Render all ──
 function renderAll() {
   const d = DATA;
-  // Overview
   document.getElementById('ov-source').textContent = d.source_version;
   document.getElementById('ov-target').textContent = d.target_version;
   document.getElementById('ov-timestamp').textContent = d.timestamp ? formatDate(d.timestamp) : '-';
@@ -341,7 +508,6 @@ function renderAll() {
   document.getElementById('ov-fields').textContent = d.field_changes_count;
   document.getElementById('ov-tables').textContent = d.table_changes_count;
 
-  // Detailed stats
   document.getElementById('ov-m-added').textContent = d.models_added || models_by_ct('added');
   document.getElementById('ov-m-removed').textContent = d.models_removed || models_by_ct('removed');
   document.getElementById('ov-m-renamed').textContent = d.models_renamed || models_by_ct('renamed');
@@ -350,16 +516,28 @@ function renderAll() {
   document.getElementById('ov-f-renamed').textContent = d.fields_renamed || fields_by_ct('renamed');
   document.getElementById('ov-f-type').textContent = d.fields_type_changed || fields_by_ct('type_changed');
 
-  // Bar charts
+  // Extended counts
+  document.getElementById('ov-menus').textContent = d.menu_changes_count || 0;
+  document.getElementById('ov-actions').textContent = d.action_changes_count || 0;
+  document.getElementById('ov-security').textContent = d.security_changes_count || 0;
+  document.getElementById('ov-views').textContent = d.view_changes_count || 0;
+  document.getElementById('ov-selections').textContent = d.selection_changes_count || 0;
+  document.getElementById('ov-computed').textContent = d.computed_changes_count || 0;
+
   renderColoredBarChart('chart-models-ct', d.models_by_change_type);
   renderColoredBarChart('chart-fields-ct', d.fields_by_change_type);
   renderColoredBarChart('chart-tables-ct', d.tables_by_change_type);
   renderColoredBarChart('chart-fields-sev', d.fields_by_severity);
 
-  // Tab data
   renderModels(1);
   renderFields(1);
   renderTables(1);
+  renderMenus(1);
+  renderActions(1);
+  renderSecurity(1);
+  renderViews(1);
+  renderSelections(1);
+  renderComputed(1);
 }
 
 function models_by_ct(t) { return (DATA.models_by_change_type || {})[t] || 0; }
@@ -368,14 +546,14 @@ function fields_by_ct(t) { return (DATA.fields_by_change_type || {})[t] || 0; }
 // ── Bar chart with per-key colors ──
 function renderColoredBarChart(containerId, data) {
   const el = document.getElementById(containerId);
-  if (!data || Object.keys(data).length === 0) { el.innerHTML = '<p class="text-xs text-gray-400">No data</p>'; return; }
+  if (!data || Object.keys(data).length === 0) { el.innerHTML = '<p class="text-xs text-gray-400 dark:text-gray-500">No data</p>'; return; }
   const max = Math.max(...Object.values(data));
   el.innerHTML = Object.entries(data).map(([k, v]) => {
     const color = barColors[k] || '#6b7280';
     return `
     <div class="flex items-center gap-2 mb-1.5">
-      <span class="text-xs text-gray-600 w-28 text-right font-mono">${esc(k)}</span>
-      <div class="flex-1 bg-gray-100 rounded-full h-4 overflow-hidden">
+      <span class="text-xs text-gray-600 dark:text-gray-400 w-28 text-right font-mono">${esc(k)}</span>
+      <div class="flex-1 bg-gray-100 dark:bg-gray-700 rounded-full h-4 overflow-hidden">
         <div class="bar-fill h-4 rounded-full" style="width:${Math.max((v/max)*100, 2)}%; background-color:${color}"></div>
       </div>
       <span class="text-xs font-semibold w-12" style="color:${color}">${v}</span>
@@ -401,9 +579,8 @@ function getFilteredSortedModels() {
 
 function renderModels(page) {
   const d = DATA;
-  // Badges
   const badges = Object.entries(d.models_by_change_type).map(([t, c]) =>
-    `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${changeTypeBadge[t] || 'bg-gray-100 text-gray-800'}">${esc(t)} <span class="ml-1 opacity-70">${c}</span></span>`
+    `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${changeTypeBadge[t] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'}">${esc(t)} <span class="ml-1 opacity-70">${c}</span></span>`
   ).join('');
   document.getElementById('models-badges').innerHTML = badges;
 
@@ -411,17 +588,17 @@ function renderModels(page) {
   const pg = paginate(sorted, page);
 
   document.getElementById('models-body').innerHTML = pg.rows.length === 0
-    ? '<tr><td colspan="6" class="px-4 py-3 text-sm text-gray-400 text-center">No model changes match</td></tr>'
+    ? '<tr><td colspan="6" class="px-4 py-3 text-sm text-gray-400 dark:text-gray-500 text-center">No model changes match</td></tr>'
     : pg.rows.map(m => {
         const rename = m.old_name && m.new_name ? `${esc(m.old_name)} &rarr; ${esc(m.new_name)}` : '-';
-        const score = m.rename_score != null ? ` <span class="text-xs text-gray-400">(${(m.rename_score * 100).toFixed(0)}%)</span>` : '';
-        return `<tr class="hover:bg-gray-50 transition">
-          <td class="px-4 py-2 text-sm font-mono font-medium text-gray-900">${esc(m.model)}</td>
+        const score = m.rename_score != null ? ` <span class="text-xs text-gray-400 dark:text-gray-500">(${(m.rename_score * 100).toFixed(0)}%)</span>` : '';
+        return `<tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
+          <td class="px-4 py-2 text-sm font-mono font-medium text-gray-900 dark:text-white">${esc(m.model)}</td>
           <td class="px-4 py-2 text-sm">${badge(m.change_type)}</td>
           <td class="px-4 py-2 text-sm">${badge(m.severity, severityBadge)}</td>
           <td class="px-4 py-2 text-sm">${m.confidence ? badge(m.confidence, confidenceBadge) : '-'}</td>
-          <td class="px-4 py-2 text-sm text-gray-600">${rename}${score}</td>
-          <td class="px-4 py-2 text-sm text-gray-500 max-w-xs truncate" title="${esc(m.details || '')}">${esc(m.details || '-')}</td>
+          <td class="px-4 py-2 text-sm text-gray-600 dark:text-gray-400">${rename}${score}</td>
+          <td class="px-4 py-2 text-sm text-gray-500 dark:text-gray-400 max-w-xs truncate" title="${esc(m.details || '')}">${esc(m.details || '-')}</td>
         </tr>`;
       }).join('');
 
@@ -456,13 +633,12 @@ function getFilteredSortedFields() {
 
 function renderFields(page) {
   const d = DATA;
-  // Badges: change types + severities
   let badges = Object.entries(d.fields_by_change_type).map(([t, c]) =>
-    `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${changeTypeBadge[t] || 'bg-gray-100 text-gray-800'}">${esc(t)} <span class="ml-1 opacity-70">${c}</span></span>`
+    `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${changeTypeBadge[t] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'}">${esc(t)} <span class="ml-1 opacity-70">${c}</span></span>`
   ).join('');
-  badges += '<span class="text-gray-300 mx-1">|</span>';
+  badges += '<span class="text-gray-300 dark:text-gray-600 mx-1">|</span>';
   badges += Object.entries(d.fields_by_severity).map(([t, c]) =>
-    `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${severityBadge[t] || 'bg-gray-100 text-gray-800'}">${esc(t)} <span class="ml-1 opacity-70">${c}</span></span>`
+    `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${severityBadge[t] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'}">${esc(t)} <span class="ml-1 opacity-70">${c}</span></span>`
   ).join('');
   document.getElementById('fields-badges').innerHTML = badges;
 
@@ -470,18 +646,18 @@ function renderFields(page) {
   const pg = paginate(sorted, page);
 
   document.getElementById('fields-body').innerHTML = pg.rows.length === 0
-    ? '<tr><td colspan="7" class="px-4 py-3 text-sm text-gray-400 text-center">No field changes match</td></tr>'
+    ? '<tr><td colspan="7" class="px-4 py-3 text-sm text-gray-400 dark:text-gray-500 text-center">No field changes match</td></tr>'
     : pg.rows.map(f => {
         const typeChange = f.old_ttype && f.new_ttype ? `${esc(f.old_ttype)} &rarr; ${esc(f.new_ttype)}` : '-';
         const rename = f.old_name && f.new_name ? `${esc(f.old_name)} &rarr; ${esc(f.new_name)}` : '-';
-        return `<tr class="hover:bg-gray-50 transition">
-          <td class="px-4 py-2 text-sm font-mono text-gray-900">${esc(f.model)}</td>
-          <td class="px-4 py-2 text-sm font-medium text-gray-700">${esc(f.field_name)}</td>
+        return `<tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
+          <td class="px-4 py-2 text-sm font-mono text-gray-900 dark:text-white">${esc(f.model)}</td>
+          <td class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300">${esc(f.field_name)}</td>
           <td class="px-4 py-2 text-sm">${badge(f.change_type)}</td>
           <td class="px-4 py-2 text-sm">${badge(f.severity, severityBadge)}</td>
-          <td class="px-4 py-2 text-sm text-gray-600">${typeChange}</td>
-          <td class="px-4 py-2 text-sm text-gray-600">${rename}</td>
-          <td class="px-4 py-2 text-sm text-gray-500 max-w-xs truncate" title="${esc(f.details || '')}">${esc(f.details || '-')}</td>
+          <td class="px-4 py-2 text-sm text-gray-600 dark:text-gray-400">${typeChange}</td>
+          <td class="px-4 py-2 text-sm text-gray-600 dark:text-gray-400">${rename}</td>
+          <td class="px-4 py-2 text-sm text-gray-500 dark:text-gray-400 max-w-xs truncate" title="${esc(f.details || '')}">${esc(f.details || '-')}</td>
         </tr>`;
       }).join('');
 
@@ -516,9 +692,8 @@ function getFilteredSortedTables() {
 
 function renderTables(page) {
   const d = DATA;
-  // Badges
   const badges = Object.entries(d.tables_by_change_type).map(([t, c]) =>
-    `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${changeTypeBadge[t] || 'bg-gray-100 text-gray-800'}">${esc(t)} <span class="ml-1 opacity-70">${c}</span></span>`
+    `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${changeTypeBadge[t] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'}">${esc(t)} <span class="ml-1 opacity-70">${c}</span></span>`
   ).join('');
   document.getElementById('tables-badges').innerHTML = badges;
 
@@ -526,16 +701,16 @@ function renderTables(page) {
   const pg = paginate(sorted, page);
 
   document.getElementById('tables-body').innerHTML = pg.rows.length === 0
-    ? '<tr><td colspan="6" class="px-4 py-3 text-sm text-gray-400 text-center">No table changes match</td></tr>'
+    ? '<tr><td colspan="6" class="px-4 py-3 text-sm text-gray-400 dark:text-gray-500 text-center">No table changes match</td></tr>'
     : pg.rows.map(t => {
         const rename = t.old_name && t.new_name ? `${esc(t.old_name)} &rarr; ${esc(t.new_name)}` : '-';
-        return `<tr class="hover:bg-gray-50 transition">
-          <td class="px-4 py-2 text-sm font-mono font-medium text-gray-900">${esc(t.table_name)}</td>
+        return `<tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
+          <td class="px-4 py-2 text-sm font-mono font-medium text-gray-900 dark:text-white">${esc(t.table_name)}</td>
           <td class="px-4 py-2 text-sm">${badge(t.change_type)}</td>
           <td class="px-4 py-2 text-sm">${badge(t.severity, severityBadge)}</td>
-          <td class="px-4 py-2 text-sm text-gray-600">${rename}</td>
-          <td class="px-4 py-2 text-sm text-gray-700">${t.column_changes_count || '-'}</td>
-          <td class="px-4 py-2 text-sm text-gray-500 max-w-xs truncate" title="${esc(t.details || '')}">${esc(t.details || '-')}</td>
+          <td class="px-4 py-2 text-sm text-gray-600 dark:text-gray-400">${rename}</td>
+          <td class="px-4 py-2 text-sm text-gray-700 dark:text-gray-300">${t.column_changes_count || '-'}</td>
+          <td class="px-4 py-2 text-sm text-gray-500 dark:text-gray-400 max-w-xs truncate" title="${esc(t.details || '')}">${esc(t.details || '-')}</td>
         </tr>`;
       }).join('');
 
@@ -552,7 +727,165 @@ document.querySelectorAll('#tab-tables th[data-sort]').forEach(th => {
   });
 });
 
-// ── JSON viewer (same pattern as snapshot) ──
+// ── Menu Changes tab ──
+function renderMenus(page) {
+  const d = DATA;
+  const items = d.menu_changes || [];
+  const badges = Object.entries(d.menu_changes_by_type || {}).map(([t, c]) =>
+    `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${changeTypeBadge[t] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'}">${esc(t)} <span class="ml-1 opacity-70">${c}</span></span>`
+  ).join('');
+  document.getElementById('menus-badges').innerHTML = badges;
+
+  const filter = document.getElementById('menus-search').value.toLowerCase();
+  let list = items;
+  if (filter) list = list.filter(m => (m.xmlid || '').toLowerCase().includes(filter) || JSON.stringify(m).toLowerCase().includes(filter));
+  const pg = paginate(list, page);
+
+  document.getElementById('menus-body').innerHTML = pg.rows.length === 0
+    ? '<tr><td colspan="4" class="px-4 py-3 text-sm text-gray-400 dark:text-gray-500 text-center">No menu changes</td></tr>'
+    : pg.rows.map(m => `<tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
+        <td class="px-4 py-2 text-sm font-mono text-gray-900 dark:text-white">${esc(m.xmlid || '-')}</td>
+        <td class="px-4 py-2 text-sm">${badge(m.change_type)}</td>
+        <td class="px-4 py-2 text-sm text-gray-500 dark:text-gray-400 max-w-xs truncate">${esc(JSON.stringify(m.old_value) || '-')}</td>
+        <td class="px-4 py-2 text-sm text-gray-500 dark:text-gray-400 max-w-xs truncate">${esc(JSON.stringify(m.new_value) || '-')}</td>
+      </tr>`).join('');
+  renderPager('menus-pager', pg.page, pg.totalPages, pg.total, renderMenus);
+}
+document.getElementById('menus-search').addEventListener('input', () => renderMenus(1));
+
+// ── Action Changes tab ──
+function renderActions(page) {
+  const d = DATA;
+  const items = d.action_changes || [];
+  const badges = Object.entries(d.action_changes_by_type || {}).map(([t, c]) =>
+    `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${changeTypeBadge[t] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'}">${esc(t)} <span class="ml-1 opacity-70">${c}</span></span>`
+  ).join('');
+  document.getElementById('actions-badges').innerHTML = badges;
+
+  const filter = document.getElementById('actions-search').value.toLowerCase();
+  let list = items;
+  if (filter) list = list.filter(a => (a.xmlid || '').toLowerCase().includes(filter) || (a.details || '').toLowerCase().includes(filter));
+  const pg = paginate(list, page);
+
+  document.getElementById('actions-body').innerHTML = pg.rows.length === 0
+    ? '<tr><td colspan="3" class="px-4 py-3 text-sm text-gray-400 dark:text-gray-500 text-center">No action changes</td></tr>'
+    : pg.rows.map(a => `<tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
+        <td class="px-4 py-2 text-sm font-mono text-gray-900 dark:text-white">${esc(a.xmlid || '-')}</td>
+        <td class="px-4 py-2 text-sm">${badge(a.change_type)}</td>
+        <td class="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">${esc(a.details || '-')}</td>
+      </tr>`).join('');
+  renderPager('actions-pager', pg.page, pg.totalPages, pg.total, renderActions);
+}
+document.getElementById('actions-search').addEventListener('input', () => renderActions(1));
+
+// ── Security Changes tab ──
+function renderSecurity(page) {
+  const d = DATA;
+  const items = d.security_changes || [];
+  const badges = Object.entries(d.security_changes_by_type || {}).map(([t, c]) =>
+    `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${changeTypeBadge[t] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'}">${esc(t)} <span class="ml-1 opacity-70">${c}</span></span>`
+  ).join('');
+  document.getElementById('security-badges').innerHTML = badges;
+
+  const filter = document.getElementById('security-search').value.toLowerCase();
+  let list = items;
+  if (filter) list = list.filter(s => (s.model || '').toLowerCase().includes(filter) || (s.details || '').toLowerCase().includes(filter) || (s.xmlid || '').toLowerCase().includes(filter));
+  const pg = paginate(list, page);
+
+  document.getElementById('security-body').innerHTML = pg.rows.length === 0
+    ? '<tr><td colspan="5" class="px-4 py-3 text-sm text-gray-400 dark:text-gray-500 text-center">No security changes</td></tr>'
+    : pg.rows.map(s => `<tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
+        <td class="px-4 py-2 text-sm font-mono text-gray-900 dark:text-white">${esc(s.model || '-')}</td>
+        <td class="px-4 py-2 text-sm">${badge(s.change_type)}</td>
+        <td class="px-4 py-2 text-sm">${badge(s.severity || 'info', severityBadge)}</td>
+        <td class="px-4 py-2 text-sm font-mono text-gray-500 dark:text-gray-400">${esc(s.xmlid || '-')}</td>
+        <td class="px-4 py-2 text-sm text-gray-500 dark:text-gray-400 max-w-xs truncate" title="${esc(s.details || '')}">${esc(s.details || '-')}</td>
+      </tr>`).join('');
+  renderPager('security-pager', pg.page, pg.totalPages, pg.total, renderSecurity);
+}
+document.getElementById('security-search').addEventListener('input', () => renderSecurity(1));
+
+// ── View Changes tab ──
+function renderViews(page) {
+  const d = DATA;
+  const items = d.view_changes || [];
+  const badges = Object.entries(d.view_changes_by_type || {}).map(([t, c]) =>
+    `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${changeTypeBadge[t] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'}">${esc(t)} <span class="ml-1 opacity-70">${c}</span></span>`
+  ).join('');
+  document.getElementById('views-badges').innerHTML = badges;
+
+  const filter = document.getElementById('views-search').value.toLowerCase();
+  let list = items;
+  if (filter) list = list.filter(v => (v.xmlid || '').toLowerCase().includes(filter) || (v.model || '').toLowerCase().includes(filter) || (v.details || '').toLowerCase().includes(filter));
+  const pg = paginate(list, page);
+
+  document.getElementById('views-body').innerHTML = pg.rows.length === 0
+    ? '<tr><td colspan="4" class="px-4 py-3 text-sm text-gray-400 dark:text-gray-500 text-center">No view changes</td></tr>'
+    : pg.rows.map(v => `<tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
+        <td class="px-4 py-2 text-sm font-mono text-gray-900 dark:text-white">${esc(v.xmlid || '-')}</td>
+        <td class="px-4 py-2 text-sm font-mono text-gray-700 dark:text-gray-300">${esc(v.model || '-')}</td>
+        <td class="px-4 py-2 text-sm">${badge(v.change_type)}</td>
+        <td class="px-4 py-2 text-sm text-gray-500 dark:text-gray-400 max-w-md truncate" title="${esc(v.details || '')}">${esc(v.details || '-')}</td>
+      </tr>`).join('');
+  renderPager('views-pager', pg.page, pg.totalPages, pg.total, renderViews);
+}
+document.getElementById('views-search').addEventListener('input', () => renderViews(1));
+
+// ── Selection Changes tab ──
+function renderSelections(page) {
+  const d = DATA;
+  const items = d.selection_changes || [];
+  const badges = Object.entries(d.selection_changes_by_type || {}).map(([t, c]) =>
+    `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${changeTypeBadge[t] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'}">${esc(t)} <span class="ml-1 opacity-70">${c}</span></span>`
+  ).join('');
+  document.getElementById('selections-badges').innerHTML = badges;
+
+  const filter = document.getElementById('selections-search').value.toLowerCase();
+  let list = items;
+  if (filter) list = list.filter(s => (s.model || '').toLowerCase().includes(filter) || (s.field || '').toLowerCase().includes(filter) || (s.old_value || '').toLowerCase().includes(filter) || (s.new_value || '').toLowerCase().includes(filter));
+  const pg = paginate(list, page);
+
+  document.getElementById('selections-body').innerHTML = pg.rows.length === 0
+    ? '<tr><td colspan="5" class="px-4 py-3 text-sm text-gray-400 dark:text-gray-500 text-center">No selection changes</td></tr>'
+    : pg.rows.map(s => `<tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
+        <td class="px-4 py-2 text-sm font-mono text-gray-900 dark:text-white">${esc(s.model || '-')}</td>
+        <td class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300">${esc(s.field || '-')}</td>
+        <td class="px-4 py-2 text-sm">${badge(s.change_type)}</td>
+        <td class="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">${esc(s.old_value || '-')}</td>
+        <td class="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">${esc(s.new_value || '-')}</td>
+      </tr>`).join('');
+  renderPager('selections-pager', pg.page, pg.totalPages, pg.total, renderSelections);
+}
+document.getElementById('selections-search').addEventListener('input', () => renderSelections(1));
+
+// ── Computed Field Changes tab ──
+function renderComputed(page) {
+  const d = DATA;
+  const items = d.computed_field_changes || [];
+  const badges = Object.entries(d.computed_changes_by_type || {}).map(([t, c]) =>
+    `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${changeTypeBadge[t] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'}">${esc(t)} <span class="ml-1 opacity-70">${c}</span></span>`
+  ).join('');
+  document.getElementById('computed-badges').innerHTML = badges;
+
+  const filter = document.getElementById('computed-search').value.toLowerCase();
+  let list = items;
+  if (filter) list = list.filter(c => (c.model || '').toLowerCase().includes(filter) || (c.field || '').toLowerCase().includes(filter) || (c.details || '').toLowerCase().includes(filter));
+  const pg = paginate(list, page);
+
+  document.getElementById('computed-body').innerHTML = pg.rows.length === 0
+    ? '<tr><td colspan="5" class="px-4 py-3 text-sm text-gray-400 dark:text-gray-500 text-center">No computed field changes</td></tr>'
+    : pg.rows.map(c => `<tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
+        <td class="px-4 py-2 text-sm font-mono text-gray-900 dark:text-white">${esc(c.model || '-')}</td>
+        <td class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300">${esc(c.field || '-')}</td>
+        <td class="px-4 py-2 text-sm">${badge(c.change_type)}</td>
+        <td class="px-4 py-2 text-sm">${c.needs_recompute ? '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300">Yes</span>' : '<span class="text-gray-400">No</span>'}</td>
+        <td class="px-4 py-2 text-sm text-gray-500 dark:text-gray-400 max-w-md truncate" title="${esc(c.details || '')}">${esc(c.details || '-')}</td>
+      </tr>`).join('');
+  renderPager('computed-pager', pg.page, pg.totalPages, pg.total, renderComputed);
+}
+document.getElementById('computed-search').addEventListener('input', () => renderComputed(1));
+
+// ── JSON viewer ──
 let jsonLoaded = false;
 async function loadRawJson() {
   if (jsonLoaded) return;

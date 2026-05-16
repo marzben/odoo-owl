@@ -227,10 +227,16 @@ def migrate(
     on_failure: str = typer.Option("abort", "--on-failure", help="Action on failure: abort, skip"),
     parallel: bool = typer.Option(False, "--parallel", help="Execute independent operations in parallel (LIVE mode only)"),
     max_workers: int = typer.Option(4, "--max-workers", help="Max parallel threads (used with --parallel)"),
+    scripts_dir: Optional[Path] = typer.Option(None, "--scripts", help="Directory with custom migration scripts"),
+    rpc_url: Optional[str] = typer.Option(None, "--rpc-url", help="Odoo RPC URL (e.g. http://localhost:8069)"),
+    rpc_db: Optional[str] = typer.Option(None, "--rpc-db", help="Odoo database name for RPC"),
+    rpc_user: str = typer.Option("admin", "--rpc-user", help="Odoo RPC user"),
+    rpc_password: str = typer.Option("admin", "--rpc-password", help="Odoo RPC password"),
 ) -> None:
     """Execute a migration plan against a database."""
     from odoo_shift.db.connection import DatabaseConnection
     from odoo_shift.execution.executor import MigrationExecutor
+    from odoo_shift.execution.rpc_bridge import OdooRpcBridge
 
     migration_plan = MigrationPlan.model_validate_json(plan_file.read_text())
     bus = _make_event_bus()
@@ -245,10 +251,27 @@ def migrate(
         if not typer.confirm("Proceed?", default=False):
             raise typer.Abort()
 
+    # Setup RPC bridge if configured
+    rpc_bridge = None
+    if rpc_url and rpc_db:
+        rpc_bridge = OdooRpcBridge(rpc_url, rpc_db, rpc_user, rpc_password)
+        if rpc_bridge.connect():
+            console.print(f"[green]RPC connected to {rpc_url} (db={rpc_db})[/green]")
+        else:
+            console.print("[yellow]RPC connection failed, continuing without RPC[/yellow]")
+            rpc_bridge = None
+
+    # Load custom scripts if provided
+    if scripts_dir and scripts_dir.exists():
+        from odoo_shift.scripts.registry import ScriptRegistry
+        script_registry = ScriptRegistry()
+        script_registry.discover_from_path(scripts_dir)
+        console.print(f"[green]Loaded scripts from {scripts_dir}[/green]")
+
     console.print(f"[bold]Executing migration (mode: {mode.value}{', parallel' if parallel else ''})...[/bold]")
 
     with DatabaseConnection(db_url, autocommit=True) as db:
-        executor = MigrationExecutor(db, event_bus=bus)
+        executor = MigrationExecutor(db, event_bus=bus, rpc_bridge=rpc_bridge)
         execution = executor.execute(
             migration_plan,
             mode=mode,
@@ -495,6 +518,33 @@ def pipeline(
 
     if not result.success:
         raise typer.Exit(code=1)
+
+
+# ──────────────────────────────────────────────
+# GENERATE-SCRIPTS command
+# ──────────────────────────────────────────────
+
+@app.command(name="generate-scripts")
+def generate_scripts(
+    analysis_file: Path = typer.Argument(..., help="Analysis JSON file"),
+    output: Path = typer.Option(Path("./migration_scripts"), "--output", "-o", help="Output directory for generated scripts"),
+) -> None:
+    """Generate migration script skeletons from an analysis."""
+    from odoo_shift.scripts.auto_generator import ScriptAutoGenerator
+
+    console.print("[bold]Generating migration script skeletons...[/bold]")
+
+    diff = SchemaDiff.model_validate_json(analysis_file.read_text())
+
+    generator = ScriptAutoGenerator()
+    generated = generator.generate(diff, output)
+
+    if generated:
+        console.print(f"[green]Generated {len(generated)} script files in {output}/[/green]")
+        for path in generated:
+            console.print(f"  {path.name}")
+    else:
+        console.print("[yellow]No scripts generated (no changes that require scripts)[/yellow]")
 
 
 # ──────────────────────────────────────────────

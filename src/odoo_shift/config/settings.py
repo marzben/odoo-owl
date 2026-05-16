@@ -73,6 +73,15 @@ class WebSettings(BaseModel):
     workspace_dir: str = "oshift_workspace"
 
 
+class RpcSettings(BaseModel):
+    enabled: bool = False
+    url: str = "http://localhost:8069"
+    db: str = ""
+    user: str = "admin"
+    password: str = "admin"
+    timeout: int = 120
+
+
 class ShiftSettings(BaseModel):
     """Root configuration model."""
 
@@ -82,6 +91,7 @@ class ShiftSettings(BaseModel):
     validation: ValidationSettings = Field(default_factory=ValidationSettings)
     reporting: ReportingSettings = Field(default_factory=ReportingSettings)
     web: WebSettings = Field(default_factory=WebSettings)
+    rpc: RpcSettings = Field(default_factory=RpcSettings)
 
 
 # Backward-compatible alias

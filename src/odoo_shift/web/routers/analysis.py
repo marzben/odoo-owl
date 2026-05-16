@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, UploadFile, File
 from fastapi.responses import FileResponse
 
 from odoo_shift.core.models import SchemaDiff
+from odoo_shift.scripts.auto_generator import ScriptAutoGenerator
 
 router = APIRouter()
 
@@ -135,6 +137,45 @@ async def get_analysis_full(analysis_id: str) -> dict:
             "details": tc.get("details", ""),
         })
 
+    # --- Extended changes (menus, actions, security, views, selections, computed) ---
+    menu_changes = data.get("menu_changes", [])
+    action_changes = data.get("action_changes", [])
+    security_changes = data.get("security_changes", [])
+    view_changes = data.get("view_changes", [])
+    selection_changes = data.get("selection_changes", [])
+    computed_field_changes = data.get("computed_field_changes", [])
+
+    menu_changes_by_type: Counter = Counter()
+    for mc in menu_changes:
+        menu_changes_by_type[mc.get("change_type", "unknown")] += 1
+
+    action_changes_by_type: Counter = Counter()
+    for ac in action_changes:
+        action_changes_by_type[ac.get("change_type", "unknown")] += 1
+
+    security_changes_by_type: Counter = Counter()
+    for sc in security_changes:
+        security_changes_by_type[sc.get("change_type", "unknown")] += 1
+
+    view_changes_by_type: Counter = Counter()
+    for vc in view_changes:
+        view_changes_by_type[vc.get("change_type", "unknown")] += 1
+
+    selection_changes_by_type: Counter = Counter()
+    for sc in selection_changes:
+        selection_changes_by_type[sc.get("change_type", "unknown")] += 1
+
+    computed_changes_by_type: Counter = Counter()
+    for cc in computed_field_changes:
+        computed_changes_by_type[cc.get("change_type", "unknown")] += 1
+
+    # Update total with extended changes
+    extended_count = (
+        len(menu_changes) + len(action_changes) + len(security_changes)
+        + len(view_changes) + len(selection_changes) + len(computed_field_changes)
+    )
+    total_changes += extended_count
+
     return {
         "id": analysis_id,
         "source_version": data.get("source_version", ""),
@@ -156,17 +197,37 @@ async def get_analysis_full(analysis_id: str) -> dict:
         "field_changes_count": field_changes_count,
         "table_changes_count": table_changes_count,
 
+        # Extended counts
+        "menu_changes_count": len(menu_changes),
+        "action_changes_count": len(action_changes),
+        "security_changes_count": len(security_changes),
+        "view_changes_count": len(view_changes),
+        "selection_changes_count": len(selection_changes),
+        "computed_changes_count": len(computed_field_changes),
+
         # Distributions
         "models_by_change_type": dict(models_by_change_type),
         "models_by_severity": dict(models_by_severity),
         "fields_by_change_type": dict(fields_by_change_type),
         "fields_by_severity": dict(fields_by_severity),
         "tables_by_change_type": dict(tables_by_change_type),
+        "menu_changes_by_type": dict(menu_changes_by_type),
+        "action_changes_by_type": dict(action_changes_by_type),
+        "security_changes_by_type": dict(security_changes_by_type),
+        "view_changes_by_type": dict(view_changes_by_type),
+        "selection_changes_by_type": dict(selection_changes_by_type),
+        "computed_changes_by_type": dict(computed_changes_by_type),
 
         # Lists
         "model_changes": model_list,
         "field_changes": field_list,
         "table_changes": table_list,
+        "menu_changes": menu_changes,
+        "action_changes": action_changes,
+        "security_changes": security_changes,
+        "view_changes": view_changes,
+        "selection_changes": selection_changes,
+        "computed_field_changes": computed_field_changes,
     }
 
 
@@ -205,3 +266,45 @@ async def get_field_changes(
     if model:
         changes = [c for c in changes if c.get("model") == model]
     return changes
+
+
+@router.post("/{analysis_id}/generate-scripts")
+async def generate_scripts(analysis_id: str) -> dict:
+    """Generate migration script skeletons from an analysis."""
+    ws = _get_workspace()
+    analysis = ws.get_analysis(analysis_id)
+    if analysis is None:
+        raise HTTPException(status_code=404, detail="Analysis not found")
+
+    output_dir = ws.root / "scripts" / analysis_id
+    generator = ScriptAutoGenerator()
+    try:
+        generated = generator.generate(analysis, output_dir)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Script generation failed: {exc}")
+
+    return {
+        "analysis_id": analysis_id,
+        "output_dir": str(output_dir),
+        "scripts_count": len(generated),
+        "scripts": [{"filename": p.name, "path": str(p)} for p in generated],
+    }
+
+
+@router.get("/{analysis_id}/scripts")
+async def list_scripts(analysis_id: str) -> dict:
+    """List generated scripts for an analysis."""
+    ws = _get_workspace()
+    scripts_dir = ws.root / "scripts" / analysis_id
+    if not scripts_dir.exists():
+        return {"analysis_id": analysis_id, "scripts": []}
+
+    scripts = []
+    for p in sorted(scripts_dir.glob("*.py")):
+        scripts.append({
+            "filename": p.name,
+            "module": p.stem,
+            "size": p.stat().st_size,
+            "content": p.read_text(encoding="utf-8"),
+        })
+    return {"analysis_id": analysis_id, "scripts": scripts}

@@ -136,6 +136,82 @@ class OdooModuleInfo(BaseModel):
     category: str | None = None
 
 
+class MenuInfo(BaseModel):
+    """Information about an Odoo menu (ir.ui.menu)."""
+
+    id: int
+    name: str
+    parent_id: int | None = None
+    action_type: str | None = None
+    action_id: int | None = None
+    sequence: int = 10
+    group_ids: list[int] = Field(default_factory=list)
+    xmlid: str | None = None
+
+
+class ActionInfo(BaseModel):
+    """Information about an Odoo action."""
+
+    id: int
+    name: str
+    type: str  # act_window, server, report
+    res_model: str | None = None
+    view_mode: str | None = None
+    domain: str | None = None
+    context: str | None = None
+    xmlid: str | None = None
+
+
+class SecurityRule(BaseModel):
+    """Information about an access right or record rule."""
+
+    id: int
+    name: str
+    model: str
+    group_xmlid: str | None = None
+    perm_read: bool = False
+    perm_write: bool = False
+    perm_create: bool = False
+    perm_unlink: bool = False
+    domain_force: str | None = None
+    global_rule: bool = False
+
+
+class SelectionOption(BaseModel):
+    """A single selection field option."""
+
+    field_model: str
+    field_name: str
+    value: str
+    label: str
+    sequence: int = 0
+
+
+class ComputedFieldInfo(BaseModel):
+    """Information about a computed field and its dependencies."""
+
+    model: str
+    field: str
+    compute: str | None = None
+    depends: list[str] = Field(default_factory=list)
+    related: str | None = None
+    store: bool = False
+    readonly: bool = False
+
+
+class CronInfo(BaseModel):
+    """Information about a scheduled action (ir.cron)."""
+
+    id: int
+    name: str
+    model: str
+    code: str | None = None
+    interval_type: str = "months"
+    interval_number: int = 1
+    active: bool = True
+    xmlid: str | None = None
+
+
 class DatabaseSnapshot(BaseModel):
     """Snapshot complet d'un schéma de base de données Odoo."""
 
@@ -149,7 +225,17 @@ class DatabaseSnapshot(BaseModel):
     models: dict[str, OdooModelInfo] = Field(default_factory=dict)
     modules: dict[str, OdooModuleInfo] = Field(default_factory=dict)
     xmlids: list[XmlIdInfo] = Field(default_factory=list)
-    views: list[ViewInfo] = Field(default_factory=list)  # AJOUT : Liste des vues extraites
+    views: list[ViewInfo] = Field(default_factory=list)
+
+    # Enriched ORM-level info
+    menus: list[MenuInfo] = Field(default_factory=list)
+    actions: list[ActionInfo] = Field(default_factory=list)
+    security_rules: list[SecurityRule] = Field(default_factory=list)
+    access_rights: list[SecurityRule] = Field(default_factory=list)
+    selection_options: list[SelectionOption] = Field(default_factory=list)
+    computed_fields: list[ComputedFieldInfo] = Field(default_factory=list)
+    crons: list[CronInfo] = Field(default_factory=list)
+    translations: dict[str, dict] = Field(default_factory=dict)
 
     # PostgreSQL-level info
     tables: dict[str, list[PgColumnInfo]] = Field(default_factory=dict)
@@ -238,6 +324,62 @@ class TableChange(BaseModel):
     details: str = ""
 
 
+class MenuChange(BaseModel):
+    """A change detected in menus."""
+
+    xmlid: str | None = None
+    change_type: str  # added, removed, moved, action_changed, groups_changed
+    old_value: dict | None = None
+    new_value: dict | None = None
+
+
+class ActionChange(BaseModel):
+    """A change detected in actions."""
+
+    xmlid: str | None = None
+    change_type: str  # added, removed, model_changed, view_mode_changed
+    details: str = ""
+
+
+class SecurityChange(BaseModel):
+    """A change detected in security rules or access rights."""
+
+    xmlid: str | None = None
+    model: str
+    change_type: str  # added, removed, permission_changed, domain_changed
+    details: str = ""
+    severity: str = "info"
+
+
+class ViewChange(BaseModel):
+    """A change detected in views."""
+
+    xmlid: str | None = None
+    model: str
+    change_type: str  # field_added, field_removed, attr_changed, xpath_broken
+    details: str = ""
+
+
+class SelectionChange(BaseModel):
+    """A change detected in selection field options."""
+
+    model: str
+    field: str
+    change_type: str  # option_added, option_removed, option_renamed
+    old_value: str | None = None
+    new_value: str | None = None
+
+
+class ComputedFieldChange(BaseModel):
+    """A change detected in computed fields."""
+
+    model: str
+    field: str
+    change_type: str  # depends_changed, store_changed, compute_changed
+    needs_recompute: bool = False
+    details: str = ""
+
+
 class SchemaDiff(BaseModel):
     """Complete schema diff between source and target snapshots."""
 
@@ -250,6 +392,14 @@ class SchemaDiff(BaseModel):
     model_changes: list[ModelChange] = Field(default_factory=list)
     field_changes: list[FieldChange] = Field(default_factory=list)
     table_changes: list[TableChange] = Field(default_factory=list)
+
+    # Extended changes
+    menu_changes: list[MenuChange] = Field(default_factory=list)
+    action_changes: list[ActionChange] = Field(default_factory=list)
+    security_changes: list[SecurityChange] = Field(default_factory=list)
+    view_changes: list[ViewChange] = Field(default_factory=list)
+    selection_changes: list[SelectionChange] = Field(default_factory=list)
+    computed_field_changes: list[ComputedFieldChange] = Field(default_factory=list)
 
     # Summary stats
     models_added: int = 0
@@ -266,6 +416,12 @@ class SchemaDiff(BaseModel):
             len(self.model_changes)
             + len(self.field_changes)
             + len(self.table_changes)
+            + len(self.menu_changes)
+            + len(self.action_changes)
+            + len(self.security_changes)
+            + len(self.view_changes)
+            + len(self.selection_changes)
+            + len(self.computed_field_changes)
         )
 
 

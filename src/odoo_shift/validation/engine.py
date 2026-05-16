@@ -36,6 +36,18 @@ from .checks.odoo_specific import (
     check_cron_disabled,
     check_no_pending_upgrades,
 )
+from .checks.view_checks import (
+    check_view_integrity,
+    check_broken_field_refs,
+)
+from .checks.security_checks import (
+    check_access_rights_complete,
+    check_record_rules_valid,
+)
+from .checks.menu_checks import (
+    check_menu_actions_exist,
+    check_orphan_menus,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -103,6 +115,18 @@ class ValidationEngine:
 
         # Odoo-specific
         checks.append(check_admin_access(db))
+
+        # View integrity
+        checks.append(check_view_integrity(db))
+        checks.append(check_broken_field_refs(db))
+
+        # Security completeness
+        checks.append(check_access_rights_complete(db))
+        checks.append(check_record_rules_valid(db))
+
+        # Menu integrity
+        checks.append(check_menu_actions_exist(db))
+        checks.append(check_orphan_menus(db))
 
         report = self._build_report(ValidationPhase.POST, db.dsn, checks)
 

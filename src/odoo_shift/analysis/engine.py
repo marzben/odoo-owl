@@ -13,6 +13,12 @@ from .comparators.model_comparator import ModelComparator
 from .comparators.field_comparator import FieldComparator
 from .comparators.table_comparator import TableComparator
 from .comparators.xmlid_comparator import XmlIdComparator
+from .comparators.menu_comparator import MenuComparator
+from .comparators.action_comparator import ActionComparator
+from .comparators.security_comparator import SecurityComparator
+from .comparators.view_comparator import ViewComparator
+from .comparators.selection_comparator import SelectionComparator
+from .comparators.computed_comparator import ComputedComparator
 from .heuristics.rename_detector import RenameDetector
 from .heuristics.merge_detector import MergeDetector
 
@@ -133,13 +139,38 @@ class AnalysisEngine:
         table_comp = TableComparator(known_table_renames=table_renames)
         table_changes = table_comp.compare(source, target)
 
-        # 7. Build SchemaDiff
+        # 7. Extended comparisons (menus, actions, security, views, selections, computed)
+        self.bus.emit(Event(type=EventType.ANALYSIS_PROGRESS, message="Comparing menus..."))
+        menu_changes = MenuComparator().compare(source, target)
+
+        self.bus.emit(Event(type=EventType.ANALYSIS_PROGRESS, message="Comparing actions..."))
+        action_changes = ActionComparator().compare(source, target)
+
+        self.bus.emit(Event(type=EventType.ANALYSIS_PROGRESS, message="Comparing security..."))
+        security_changes = SecurityComparator().compare(source, target)
+
+        self.bus.emit(Event(type=EventType.ANALYSIS_PROGRESS, message="Comparing views..."))
+        view_changes = ViewComparator().compare(source, target)
+
+        self.bus.emit(Event(type=EventType.ANALYSIS_PROGRESS, message="Comparing selections..."))
+        selection_changes = SelectionComparator().compare(source, target)
+
+        self.bus.emit(Event(type=EventType.ANALYSIS_PROGRESS, message="Comparing computed fields..."))
+        computed_field_changes = ComputedComparator().compare(source, target)
+
+        # 8. Build SchemaDiff
         diff = SchemaDiff(
             source_version=source.version,
             target_version=target.version,
             model_changes=model_changes,
             field_changes=field_changes,
             table_changes=table_changes,
+            menu_changes=menu_changes,
+            action_changes=action_changes,
+            security_changes=security_changes,
+            view_changes=view_changes,
+            selection_changes=selection_changes,
+            computed_field_changes=computed_field_changes,
             models_added=sum(1 for c in model_changes if c.change_type == ChangeType.ADDED),
             models_removed=sum(1 for c in model_changes if c.change_type == ChangeType.REMOVED),
             models_renamed=sum(1 for c in model_changes if c.change_type == ChangeType.RENAMED),

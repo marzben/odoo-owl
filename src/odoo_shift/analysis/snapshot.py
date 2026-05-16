@@ -15,6 +15,13 @@ from .extractors.orm_extractor import OrmExtractor
 from .extractors.pg_extractor import PgExtractor
 from .extractors.xmlid_extractor import XmlIdExtractor
 from .extractors.view_extractor import ViewExtractor
+from .extractors.menu_extractor import MenuExtractor
+from .extractors.action_extractor import ActionExtractor
+from .extractors.security_extractor import SecurityExtractor
+from .extractors.translation_extractor import TranslationExtractor
+from .extractors.computed_extractor import ComputedFieldExtractor
+from .extractors.selection_extractor import SelectionExtractor
+from .extractors.cron_extractor import CronExtractor
 
 logger = logging.getLogger(__name__)
 
@@ -95,7 +102,64 @@ def capture_snapshot(
     except DatabaseError:
         logger.warning("ir_ui_view inaccessible, vues ignorées.")
 
-    # 5. Extraction du schéma PostgreSQL réel
+    # 5. Extraction enrichie (menus, actions, security, selections, computed, crons, translations)
+    bus.emit(Event(
+        type=EventType.SNAPSHOT_PROGRESS,
+        message="Extraction des métadonnées enrichies (menus, actions, sécurité, etc.)...",
+        data={"step": "enriched", "progress": 0.55},
+    ))
+    menus = []
+    actions = []
+    access_rights = []
+    security_rules = []
+    selection_options = []
+    computed_fields = []
+    crons = []
+    translations: dict[str, dict] = {}
+
+    try:
+        menu_ext = MenuExtractor(db)
+        menus = menu_ext.extract_all()
+    except Exception:
+        logger.warning("Extraction des menus a échoué, liste vide.")
+
+    try:
+        action_ext = ActionExtractor(db)
+        actions = action_ext.extract_all()
+    except Exception:
+        logger.warning("Extraction des actions a échoué, liste vide.")
+
+    try:
+        sec_ext = SecurityExtractor(db)
+        access_rights, security_rules = sec_ext.extract_all()
+    except Exception:
+        logger.warning("Extraction de la sécurité a échoué, listes vides.")
+
+    try:
+        sel_ext = SelectionExtractor(db)
+        selection_options = sel_ext.extract_all()
+    except Exception:
+        logger.warning("Extraction des sélections a échoué, liste vide.")
+
+    try:
+        comp_ext = ComputedFieldExtractor(db)
+        computed_fields = comp_ext.extract_all()
+    except Exception:
+        logger.warning("Extraction des champs calculés a échoué, liste vide.")
+
+    try:
+        cron_ext = CronExtractor(db)
+        crons = cron_ext.extract_all()
+    except Exception:
+        logger.warning("Extraction des crons a échoué, liste vide.")
+
+    try:
+        trans_ext = TranslationExtractor(db)
+        translations = trans_ext.extract_all()
+    except Exception:
+        logger.warning("Extraction des traductions a échoué, dict vide.")
+
+    # 6. Extraction du schéma PostgreSQL réel
     bus.emit(Event(
         type=EventType.SNAPSHOT_PROGRESS,
         message="Extraction du schéma PostgreSQL...",
@@ -104,7 +168,7 @@ def capture_snapshot(
     pg = PgExtractor(db)
     tables, indexes, constraints = pg.extract_all()
 
-    # 6. Cross-reference : Enrichir les champs ORM avec les infos colonnes SQL
+    # 7. Cross-reference : Enrichir les champs ORM avec les infos colonnes SQL
     for _model_name, model_info in models.items():
         table_cols = tables.get(model_info.table_name, [])
         col_map = {c.column_name: c for c in table_cols}
@@ -114,7 +178,7 @@ def capture_snapshot(
                 field_info.column_name = col.column_name
                 field_info.column_type = col.data_type
 
-    # 7. Construction de l'objet Snapshot final
+    # 8. Construction de l'objet Snapshot final
     bus.emit(Event(
         type=EventType.SNAPSHOT_PROGRESS,
         message="Finalisation du snapshot...",
@@ -141,6 +205,14 @@ def capture_snapshot(
         modules=modules,
         xmlids=all_xmlids,
         views=all_views,
+        menus=menus,
+        actions=actions,
+        access_rights=access_rights,
+        security_rules=security_rules,
+        selection_options=selection_options,
+        computed_fields=computed_fields,
+        crons=crons,
+        translations=translations,
         tables=tables,
         indexes=indexes,
         constraints=constraints,
