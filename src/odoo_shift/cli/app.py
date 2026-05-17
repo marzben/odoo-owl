@@ -564,3 +564,67 @@ def _start_web(host: str = "127.0.0.1", port: int = 8080) -> None:
     import uvicorn
     console.print(f"[bold]Starting Odoo Shift web interface on http://{host}:{port}[/bold]")
     uvicorn.run("odoo_shift.web.app:app", host=host, port=port, reload=False)
+
+
+# ──────────────────────────────────────────────
+# JS-MIGRATE command
+# ──────────────────────────────────────────────
+
+@app.command(name="js-migrate")
+def js_migrate(
+    path: Path = typer.Argument(..., help="Module directory or single JS/XML/SCSS file to migrate"),
+    source_version: str = typer.Option(..., "--from", help="Source Odoo version (e.g. 15.0)"),
+    target_version: str = typer.Option(..., "--to", help="Target Odoo version (e.g. 18.0)"),
+    output: Optional[Path] = typer.Option(None, "--output", "-o", help="Output directory (default: <path>_migrated/)"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Preview changes without writing files"),
+) -> None:
+    """Migrate Odoo JS/OWL frontend code between versions.
+
+    Transforms legacy JavaScript (Widget.extend, odoo.define) to OWL components,
+    migrates QWeb templates, SCSS (Bootstrap 4→5), and __manifest__.py assets.
+    Supports multi-hop migration (e.g. v12 → v18).
+    """
+    from odoo_shift.js_migrate.pipeline import JsMigrationPipeline
+    from odoo_shift.js_migrate.report import format_report_text
+
+    src_ver = OdooVersion(source_version)
+    tgt_ver = OdooVersion(target_version)
+
+    pipeline = JsMigrationPipeline(src_ver, tgt_ver)
+
+    if path.is_file():
+        # Single file migration
+        console.print(f"[bold]Migrating file: {path.name} ({src_ver.value} → {tgt_ver.value})[/bold]")
+        content = path.read_text(encoding="utf-8")
+        result = pipeline.migrate_file(str(path), content)
+
+        if dry_run:
+            console.print(f"\n[dim]--- Transformed output ({result.confidence:.0%} confidence) ---[/dim]")
+            console.print(result.generated_code)
+        else:
+            out_path = output or path.parent / f"{path.stem}_migrated{path.suffix}"
+            out_path.write_text(result.generated_code, encoding="utf-8")
+            console.print(f"[green]Written to {out_path}[/green]")
+
+        if result.warnings:
+            console.print(f"\n[yellow]Warnings:[/yellow]")
+            for w in result.warnings:
+                console.print(f"  - {w}")
+
+    elif path.is_dir():
+        # Module migration
+        console.print(f"[bold]Migrating module: {path.name} ({src_ver.value} → {tgt_ver.value})[/bold]")
+
+        out_dir = output or Path(f"{path}_migrated")
+        if not dry_run:
+            out_dir.mkdir(parents=True, exist_ok=True)
+
+        report = pipeline.migrate_module(path, out_dir, dry_run=dry_run)
+
+        console.print(format_report_text(report))
+
+        if not dry_run:
+            console.print(f"\n[green]Migrated files written to {out_dir}/[/green]")
+    else:
+        console.print(f"[red]Error: {path} does not exist[/red]")
+        raise typer.Exit(code=1)

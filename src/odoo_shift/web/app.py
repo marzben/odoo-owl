@@ -13,6 +13,7 @@ from odoo_shift import __version__
 from odoo_shift.config.settings import load_settings
 from .routers import analysis, plans, executions
 from .routers import operations, snapshots, validations
+from .routers import js_migrate
 from .workspace import WorkspaceManager
 from .tasks import TaskManager
 
@@ -43,6 +44,7 @@ app.include_router(executions.router, prefix="/api/executions", tags=["execution
 app.include_router(operations.router, prefix="/api/operations", tags=["operations"])
 app.include_router(snapshots.router, prefix="/api/snapshots", tags=["snapshots"])
 app.include_router(validations.router, prefix="/api/validations", tags=["validations"])
+app.include_router(js_migrate.router, prefix="/api/js-migrate", tags=["js-migrate"])
 
 templates = Jinja2Templates(directory=str(_TEMPLATES))
 
@@ -169,6 +171,16 @@ async def operation_progress_page(request: Request, task_id: str) -> HTMLRespons
         request=request,
         name="operation_progress.html",
         context={"task_id": task_id, "version": __version__},
+    )
+
+
+@app.get("/js-migrate", response_class=HTMLResponse)
+async def js_migrate_page(request: Request) -> HTMLResponse:
+    """JS Migration tool page."""
+    return templates.TemplateResponse(
+        request=request,
+        name="js_migrate.html",
+        context={"version": __version__},
     )
 
 
